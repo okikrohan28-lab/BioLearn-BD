@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { DoodleBackgroundLight } from '../../components/DoodleBackground';
 import { User, Mail, Phone, Shield, Save, CheckCircle, AlertCircle } from 'lucide-react';
 
 export const ProfilePage = () => {
@@ -53,8 +52,6 @@ export const ProfilePage = () => {
 
   return (
     <div className="relative min-h-[85vh] py-10" style={{ backgroundColor: '#EAF3ED' }}>
-      <DoodleBackgroundLight />
-
       <div
         className="relative z-10 max-w-2xl mx-auto p-6 sm:p-8 rounded-3xl border shadow-sm space-y-6"
         style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}

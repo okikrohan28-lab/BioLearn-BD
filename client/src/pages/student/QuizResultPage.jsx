@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getAttemptDetail } from '../../services/contentService';
-import { DoodleBackgroundLight } from '../../components/DoodleBackground';
 import {
   Award,
   CheckCircle,
@@ -74,6 +73,30 @@ export const QuizResultPage = () => {
   }
 
   const quiz = attempt.quiz_id || {};
+
+  if (attempt.status === 'in_progress') {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center" style={{ backgroundColor: '#EAF3ED' }}>
+        <div className="p-8 rounded-2xl border max-w-md w-full space-y-4 shadow-sm" style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}>
+          <AlertCircle className="w-12 h-12 mx-auto text-amber-500" />
+          <h2 className="text-xl font-bold" style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}>
+            Quiz Attempt In Progress
+          </h2>
+          <p className="text-xs" style={{ color: '#475569' }}>
+            You haven't submitted this quiz attempt yet. Complete the questions to see your score report and answer evaluation.
+          </p>
+          <button
+            onClick={() => navigate(`/quiz/${quiz._id || quiz}/attempt`)}
+            className="w-full px-5 py-2.5 rounded-xl text-xs font-semibold text-white transition shadow-sm cursor-pointer"
+            style={{ backgroundColor: '#0F766E' }}
+          >
+            Resume &amp; Complete Quiz
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const scorePercent = attempt.score !== undefined ? attempt.score : Math.round(((attempt.obtained_marks || 0) / (attempt.total_marks || 1)) * 100);
   const isPassed = quiz.pass_marks != null ? (attempt.obtained_marks >= quiz.pass_marks) : scorePercent >= 50;
 
@@ -95,8 +118,6 @@ export const QuizResultPage = () => {
 
   return (
     <div className="relative min-h-screen py-8" style={{ backgroundColor: '#EAF3ED' }}>
-      <DoodleBackgroundLight />
-
       <div className="relative z-10 max-w-4xl mx-auto px-4 space-y-8">
         {/* Top Navigation */}
         <div className="flex items-center justify-between">
@@ -129,7 +150,7 @@ export const QuizResultPage = () => {
                 {quiz.quiz_type ? `${quiz.quiz_type.toUpperCase()} QUIZ ASSESSMENT` : 'QUIZ RESULT'}
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold mt-1" style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}>
-                {quiz.title || 'Biology Assessment'}
+                {(quiz.title || 'Topic Quiz Assessment').replace(/Mastery Quiz/gi, 'Topic Quiz')}
               </h1>
               <div className="flex items-center gap-2 mt-2 text-xs" style={{ color: '#475569' }}>
                 <Calendar className="w-3.5 h-3.5" />

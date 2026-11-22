@@ -13,6 +13,19 @@ const getCatalogue = async (req, res, next) => {
   }
 };
 
+const getCurriculumProgress = async (req, res, next) => {
+  try {
+    const progress = await contentService.getCurriculumProgress();
+    res.status(200).json({
+      success: true,
+      data: progress,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getCatalogue,
+  getCurriculumProgress,
 };

@@ -1,7 +1,8 @@
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ScientificDoodleBackground } from './components/ScientificDoodleBackground';
 
 // Public & Student Pages
 import { HomePage } from './pages/HomePage';
@@ -12,6 +13,7 @@ import { AdminLoginPage } from './pages/auth/AdminLoginPage';
 import { ProfilePage } from './pages/student/ProfilePage';
 import { TopicPage } from './pages/student/TopicPage';
 import { ChapterPage } from './pages/student/ChapterPage';
+import { LearnPage } from './pages/student/LearnPage';
 import { QuizAttemptPage } from './pages/student/QuizAttemptPage';
 import { QuizResultPage } from './pages/student/QuizResultPage';
 import { PremiumPage } from './pages/student/PremiumPage';
@@ -28,6 +30,7 @@ import { ManageResourcesPage } from './pages/admin/ManageResourcesPage';
 import { ManageQuizzesPage } from './pages/admin/ManageQuizzesPage';
 import { ManageChallengesPage } from './pages/admin/ManageChallengesPage';
 import { ManageSubscriptionsPage } from './pages/admin/ManageSubscriptionsPage';
+import { AdminProfilePage } from './pages/admin/AdminProfilePage';
 
 const currentYear = new Date().getFullYear();
 
@@ -50,19 +53,24 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <div className="min-h-screen bg-[#EAF3ED] text-[#1E293B] flex flex-col justify-between selection:bg-[#14B8A6] selection:text-white">
+        <div className="min-h-screen bg-[#EAF3ED] text-[#1E293B] flex flex-col justify-between selection:bg-[#14B8A6] selection:text-white relative overflow-x-hidden">
+          <ScientificDoodleBackground />
           <Navbar />
 
-          <main className="flex-1">
+          <main className="flex-1 relative z-10">
             <Routes>
-              {/* Public Routes */}
+              {/* Public & Student Learning Routes (W3Schools Style) */}
               <Route path="/" element={<HomePage />} />
-              <Route path="/catalogue" element={<CataloguePage />} />
+              <Route path="/learn" element={<LearnPage />} />
+              <Route path="/learn/:paperId" element={<LearnPage />} />
+              <Route path="/learn/:paperId/:chapterId" element={<LearnPage />} />
+              <Route path="/learn/:paperId/:chapterId/:topicId" element={<LearnPage />} />
+              <Route path="/catalogue" element={<LearnPage />} />
+              <Route path="/topic/:topicId" element={<LearnPage />} />
+              <Route path="/chapter/:chapterId" element={<LearnPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/admin/login" element={<AdminLoginPage />} />
-              <Route path="/topic/:topicId" element={<TopicPage />} />
-              <Route path="/chapter/:chapterId" element={<ChapterPage />} />
               <Route path="/challenges" element={<WeeklyChallengePage />} />
               <Route path="/premium" element={<PremiumPage />} />
 
@@ -174,6 +182,14 @@ function App() {
                 }
               />
               <Route
+                path="/admin/profile"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminProfilePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/admin/subscriptions"
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
@@ -187,23 +203,35 @@ function App() {
             </Routes>
           </main>
 
-          <footer className="border-t border-[#B8D8CF] bg-white/70 py-6 mt-12 text-center text-xs text-[#475569]">
-            <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="font-medium text-[#0F766E]">
-                BioLearn BD &copy; {currentYear} &bull; MERN Biology Learning Platform
-              </div>
-              <div className="flex items-center gap-4 text-[11px] text-[#475569]">
-                <Link to="/catalogue" className="hover:text-[#0F766E] transition">Catalogue</Link>
-                <Link to="/challenges" className="hover:text-[#0F766E] transition">Weekly Challenges</Link>
-                <Link to="/premium" className="hover:text-[#0F766E] transition">Premium Plan</Link>
-                <Link to="/login" className="hover:text-[#0F766E] transition">Student Portal</Link>
-                <Link to="/admin/login" className="hover:text-[#0F766E] transition">Admin Portal</Link>
-              </div>
-            </div>
-          </footer>
+          <Footer />
         </div>
       </AuthProvider>
     </BrowserRouter>
+  );
+}
+
+function Footer() {
+  const location = useLocation();
+  const { user } = useAuth();
+  const isAdminRoute = location.pathname.startsWith('/admin') || user?.role === 'admin';
+
+  return (
+    <footer className="border-t border-[#B8D8CF] bg-white/70 py-6 mt-12 text-center text-xs text-[#475569]">
+      <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="font-medium text-[#0F766E]">
+          BioLearn BD &copy; {currentYear} &bull; MERN Biology Learning Platform
+        </div>
+        {!isAdminRoute && (
+          <div className="flex items-center gap-4 text-[11px] text-[#475569]">
+            <Link to="/catalogue" className="hover:text-[#0F766E] transition">Catalogue</Link>
+            <Link to="/challenges" className="hover:text-[#0F766E] transition">Weekly Challenges</Link>
+            <Link to="/premium" className="hover:text-[#0F766E] transition">Premium Plan</Link>
+            <Link to="/login" className="hover:text-[#0F766E] transition">Student Portal</Link>
+            <Link to="/admin/login" className="hover:text-[#0F766E] transition">Admin Portal</Link>
+          </div>
+        )}
+      </div>
+    </footer>
   );
 }
 

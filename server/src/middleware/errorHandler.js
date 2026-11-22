@@ -57,6 +57,8 @@ const errorHandler = (err, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message,
+    ...(err.already_attempted && { already_attempted: true }),
+    ...(err.attempt_id && { attempt_id: err.attempt_id }),
     ...(errors && { errors }),
     ...(env.NODE_ENV === 'development' && { stack: err.stack }),
   });

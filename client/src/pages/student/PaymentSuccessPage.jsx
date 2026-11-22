@@ -1,5 +1,4 @@
 import { useLocation, Link } from 'react-router-dom';
-import { DoodleBackgroundLight } from '../../components/DoodleBackground';
 import {
   CheckCircle,
   ArrowRight,
@@ -42,8 +41,6 @@ export const PaymentSuccessPage = () => {
 
   return (
     <div className="relative min-h-screen py-12" style={{ backgroundColor: '#EAF3ED' }}>
-      <DoodleBackgroundLight />
-
       <div className="relative z-10 max-w-xl mx-auto px-4 space-y-6">
         {/* Main Success Card */}
         <div

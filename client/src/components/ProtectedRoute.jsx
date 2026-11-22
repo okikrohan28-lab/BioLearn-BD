@@ -22,9 +22,9 @@ export const ProtectedRoute = ({ children, allowedRoles }) => {
 
   if (allowedRoles) {
     const roleHierarchy = {
-      superadmin: ['superadmin', 'admin', 'content_manager'],
-      admin: ['admin', 'content_manager'],
-      content_manager: ['content_manager'],
+      admin: ['admin'],
+      superadmin: ['admin'],
+      content_manager: ['admin'],
       student: ['student'],
     };
 

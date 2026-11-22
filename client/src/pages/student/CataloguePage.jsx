@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getCatalogue } from '../../services/contentService';
-import { DoodleBackgroundLight } from '../../components/DoodleBackground';
 import {
   BookOpen,
   ChevronDown,
@@ -83,8 +82,6 @@ export const CataloguePage = () => {
 
   return (
     <div className="relative min-h-screen py-8" style={{ backgroundColor: '#EAF3ED', color: '#1E293B' }}>
-      <DoodleBackgroundLight />
-
       <div className="relative z-10 max-w-7xl mx-auto px-4 space-y-8">
         {/* Catalogue Header */}
         <div className="border-b pb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4" style={{ borderColor: '#B8D8CF' }}>

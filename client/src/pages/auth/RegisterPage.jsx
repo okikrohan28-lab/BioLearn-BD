@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { DoodleBackgroundLight } from '../../components/DoodleBackground';
 import { UserPlus, AlertCircle } from 'lucide-react';
 
 export const RegisterPage = () => {
@@ -81,8 +80,6 @@ export const RegisterPage = () => {
 
   return (
     <div className="relative min-h-[85vh] py-10" style={{ backgroundColor: '#EAF3ED' }}>
-      <DoodleBackgroundLight />
-
       <div
         className="relative z-10 max-w-md mx-auto p-6 sm:p-8 rounded-3xl border shadow-sm"
         style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}

@@ -17,6 +17,7 @@ const challengeRoutes = require('./routes/challenge.routes');
 const subscriptionRoutes = require('./routes/subscription.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const attemptRoutes = require('./routes/attempt.routes');
+const exerciseRoutes = require('./routes/exercise.routes');
 
 const notFoundHandler = require('./middleware/notFoundHandler');
 const errorHandler = require('./middleware/errorHandler');
@@ -24,7 +25,12 @@ const errorHandler = require('./middleware/errorHandler');
 const app = express();
 
 // Security middleware
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false,
+  })
+);
 
 // CORS configuration
 const allowedOrigins = [
@@ -56,7 +62,16 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Static files (uploaded resources: PDFs, Word documents, Diagrams)
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use(
+  '/uploads',
+  (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.removeHeader('X-Frame-Options');
+    next();
+  },
+  express.static(path.join(__dirname, '../uploads'))
+);
 
 // API Routes
 app.use('/api/health', healthRoutes);
@@ -72,6 +87,7 @@ app.use('/api/challenges', challengeRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/attempts', attemptRoutes);
+app.use('/api/exercises', exerciseRoutes);
 
 // Route Aliases (in case client baseURL is missing the /api prefix)
 app.use('/health', healthRoutes);
@@ -87,6 +103,7 @@ app.use('/challenges', challengeRoutes);
 app.use('/subscriptions', subscriptionRoutes);
 app.use('/payments', paymentRoutes);
 app.use('/attempts', attemptRoutes);
+app.use('/exercises', exerciseRoutes);
 
 // Root path informational endpoint
 app.get('/', (req, res) => {

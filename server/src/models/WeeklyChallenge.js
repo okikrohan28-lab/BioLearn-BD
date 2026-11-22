@@ -5,7 +5,7 @@ const weeklyChallengeSchema = new mongoose.Schema(
     quiz_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Quiz',
-      required: [true, 'Quiz ID is required'],
+      default: null,
     },
     title: {
       type: String,
@@ -15,6 +15,14 @@ const weeklyChallengeSchema = new mongoose.Schema(
     description: {
       type: String,
       default: '',
+    },
+    duration_minutes: {
+      type: Number,
+      default: 20,
+    },
+    total_marks: {
+      type: Number,
+      default: 0,
     },
     start_date: {
       type: Date,

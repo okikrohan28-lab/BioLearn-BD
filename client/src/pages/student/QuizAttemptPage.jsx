@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { startQuiz, submitQuiz } from '../../services/contentService';
+import { startQuiz, submitQuiz, getMyQuizAttempt } from '../../services/contentService';
 import { Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle } from 'lucide-react';
 
 export const QuizAttemptPage = () => {
@@ -16,6 +16,8 @@ export const QuizAttemptPage = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [alreadyAttempted, setAlreadyAttempted] = useState(false);
+  const [existingAttemptId, setExistingAttemptId] = useState(null);
   const timerRef = useRef(null);
 
   useEffect(() => {
@@ -31,7 +33,27 @@ export const QuizAttemptPage = () => {
           setTimeLeft(data.quiz.time_limit_minutes * 60);
         }
       } catch (err) {
-        setError(err.response?.data?.message || 'Failed to load quiz. You may have already attempted this quiz.');
+        const isAlreadySubmitted =
+          err.response?.status === 409 ||
+          err.response?.data?.already_attempted ||
+          err.response?.data?.message?.toLowerCase().includes('already submitted') ||
+          err.response?.data?.message?.toLowerCase().includes('already attempted');
+
+        if (isAlreadySubmitted) {
+          setAlreadyAttempted(true);
+          let attId = err.response?.data?.attempt_id;
+          if (!attId) {
+            try {
+              const myAttRes = await getMyQuizAttempt(quizId);
+              attId = myAttRes.data?._id || myAttRes.data?.attempt?._id;
+            } catch {
+              // Ignore
+            }
+          }
+          setExistingAttemptId(attId);
+        } else {
+          setError(err.response?.data?.message || 'Failed to load quiz.');
+        }
       } finally {
         setLoading(false);
       }
@@ -40,7 +62,7 @@ export const QuizAttemptPage = () => {
   }, [quizId]);
 
   const handleSubmit = useCallback(async (auto = false) => {
-    if (submitted || submitting) return;
+    if (submitted || submitting || questions.length === 0) return;
     setSubmitting(true);
     setShowConfirm(false);
     if (timerRef.current) clearInterval(timerRef.current);
@@ -102,6 +124,50 @@ export const QuizAttemptPage = () => {
     );
   }
 
+  if (alreadyAttempted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6" style={{ backgroundColor: '#EAF3ED' }}>
+        <div
+          className="max-w-md w-full p-8 rounded-3xl border text-center space-y-4 shadow-sm"
+          style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
+        >
+          <div
+            className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto"
+            style={{ backgroundColor: '#DCEAE3', color: '#0F766E' }}
+          >
+            <CheckCircle className="w-8 h-8 text-[#0F766E]" />
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="text-lg sm:text-xl font-bold" style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}>
+              You have already attempted this weekly challenge.
+            </h3>
+            <p className="text-xs sm:text-sm leading-relaxed" style={{ color: '#475569' }}>
+              Your answers have been graded and recorded on the server. Multiple attempts are not permitted for this assessment.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            {existingAttemptId && (
+              <button
+                onClick={() => navigate(`/quiz/${quizId}/result/${existingAttemptId}`)}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-white transition shadow-sm cursor-pointer hover:opacity-95"
+                style={{ backgroundColor: '#0F766E' }}
+              >
+                View Result
+              </button>
+            )}
+            <button
+              onClick={() => navigate('/challenges')}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer hover:bg-slate-100"
+              style={{ borderColor: '#B8D8CF', color: '#134E4A', backgroundColor: '#FFFFFF' }}
+            >
+              Back to Challenges
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6" style={{ backgroundColor: '#EAF3ED' }}>
@@ -117,6 +183,21 @@ export const QuizAttemptPage = () => {
     );
   }
 
+  if (questions.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6" style={{ backgroundColor: '#EAF3ED' }}>
+        <div className="max-w-md w-full p-6 rounded-2xl border text-center space-y-3" style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}>
+          <AlertCircle className="w-10 h-10 mx-auto text-amber-600" />
+          <h3 className="font-bold text-base" style={{ color: '#134E4A' }}>No Quiz Questions Available</h3>
+          <p className="text-xs" style={{ color: '#475569' }}>No quiz is available for this topic yet.</p>
+          <button onClick={() => navigate(-1)} className="px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer" style={{ background: '#0F766E' }}>
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const currentQuestion = questions[currentIndex];
 
   return (
@@ -125,7 +206,7 @@ export const QuizAttemptPage = () => {
       <div className="sticky top-0 z-30 border-b shadow-sm" style={{ background: '#134E4A', borderColor: '#0F766E' }}>
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
           <h1 className="text-white font-bold text-sm truncate max-w-xs">
-            {quiz?.title || 'Quiz'}
+            {(quiz?.title || 'Topic Quiz').replace(/Mastery Quiz/gi, 'Topic Quiz')}
           </h1>
           {timeLeft !== null && (
             <div
@@ -250,45 +331,18 @@ export const QuizAttemptPage = () => {
                   <button
                     onClick={() => setShowConfirm(true)}
                     disabled={submitting}
-                    className="flex items-center gap-1.5 px-5 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60"
-                    style={{ background: '#134E4A' }}
+                    className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-sm font-bold text-white transition disabled:opacity-60 cursor-pointer shadow-sm hover:opacity-95"
+                    style={{ background: '#0F766E' }}
                   >
                     <CheckCircle className="w-4 h-4" />
-                    Submit Quiz
+                    <span>{submitting ? 'Submitting...' : 'Submit Quiz'}</span>
                   </button>
                 )}
               </div>
-
-              {currentIndex === questions.length - 1 && (
-                <div className="text-center">
-                  <button
-                    onClick={() => setShowConfirm(true)}
-                    disabled={submitting}
-                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-60"
-                    style={{ background: '#134E4A' }}
-                  >
-                    {submitting ? 'Submitting...' : 'Submit Quiz'}
-                  </button>
-                </div>
-              )}
             </>
           ) : (
             <div className="p-10 text-center rounded-2xl border" style={{ background: '#F5F8F4', borderColor: '#DCEAE3' }}>
               <p style={{ color: '#475569' }}>No questions found in this quiz.</p>
-            </div>
-          )}
-
-          {/* Floating Submit */}
-          {currentIndex < questions.length - 1 && (
-            <div className="text-right">
-              <button
-                onClick={() => setShowConfirm(true)}
-                disabled={submitting}
-                className="px-5 py-2 rounded-lg text-xs font-semibold border disabled:opacity-50"
-                style={{ borderColor: '#0F766E', color: '#0F766E', background: 'transparent' }}
-              >
-                Submit Quiz
-              </button>
             </div>
           )}
         </div>

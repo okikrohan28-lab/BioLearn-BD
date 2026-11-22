@@ -61,7 +61,7 @@ const authenticate = async (req, res, next) => {
     }
 
     req.user = user;
-    req.role = decoded.role;
+    req.role = ['admin', 'superadmin', 'content_manager'].includes(decoded.role) ? 'admin' : decoded.role;
     next();
   } catch (error) {
     if (error.name === 'JsonWebTokenError') {
@@ -90,9 +90,9 @@ const authorize = (...allowedRoles) => {
     }
 
     const roleHierarchy = {
-      superadmin: ['superadmin', 'admin', 'content_manager'],
-      admin: ['admin', 'content_manager'],
-      content_manager: ['content_manager'],
+      admin: ['admin'],
+      superadmin: ['admin'],
+      content_manager: ['admin'],
       student: ['student'],
     };
 
@@ -133,7 +133,7 @@ const optionalAuth = async (req, res, next) => {
       }
       if (user) {
         req.user = user;
-        req.role = decoded.role;
+        req.role = ['admin', 'superadmin', 'content_manager'].includes(decoded.role) ? 'admin' : decoded.role;
       }
     }
     next();

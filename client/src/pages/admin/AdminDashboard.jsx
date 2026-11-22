@@ -1,75 +1,74 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  getPapers,
-  getChapters,
-  getTopics,
-  getQuizzes,
   getChallenges,
+  getAllSubscriptions,
 } from '../../services/contentService';
 import {
-  Layers,
-  FileText,
-  Bookmark,
   ShieldCheck,
-  PlusCircle,
-  AlertCircle,
-  ClipboardList,
   Trophy,
   ArrowRight,
   Crown,
+  Users,
+  Calendar,
+  AlertCircle,
+  ExternalLink,
 } from 'lucide-react';
+import { AdminContentWorkspace } from './AdminContentWorkspace';
 
 export const AdminDashboard = () => {
-  const [stats, setStats] = useState({
-    papers: 0,
-    chapters: 0,
-    topics: 0,
-    quizzes: 0,
-    challenges: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const [challenges, setChallenges] = useState([]);
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [loadingOverview, setLoadingOverview] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let ignore = false;
-    const loadStats = async () => {
+    const loadOverviewData = async () => {
       try {
-        const [papersRes, chaptersRes, topicsRes, quizzesRes, challengesRes] = await Promise.all([
-          getPapers(),
-          getChapters(),
-          getTopics(),
-          getQuizzes({}),
-          getChallenges(),
+        const [challengesRes, subsRes] = await Promise.all([
+          getChallenges().catch(() => ({ data: [] })),
+          getAllSubscriptions().catch(() => ({ data: [] })),
         ]);
         if (!ignore) {
-          setStats({
-            papers: papersRes.data?.length || 0,
-            chapters: chaptersRes.data?.length || 0,
-            topics: topicsRes.data?.length || 0,
-            quizzes: quizzesRes.data?.length || 0,
-            challenges: challengesRes.data?.length || 0,
-          });
+          setChallenges(challengesRes.data || []);
+          setSubscriptions(subsRes.data || []);
         }
       } catch (err) {
         if (!ignore) {
-          setError(err.message || 'Failed to load administrative statistics.');
+          setError(err.message || 'Failed to load administrative overview.');
         }
       } finally {
-        if (!ignore) setLoading(false);
+        if (!ignore) setLoadingOverview(false);
       }
     };
 
-    loadStats();
+    loadOverviewData();
     return () => {
       ignore = true;
     };
   }, []);
 
+  const activeSubscribers = subscriptions.filter(
+    (s) => s.status === 'active' && new Date(s.end_date) > new Date()
+  );
+
+  const activeChallenges = challenges.filter((c) => {
+    const now = new Date();
+    return (
+      c.status === 'published' &&
+      new Date(c.start_date) <= now &&
+      new Date(c.end_date) >= now
+    );
+  });
+
   return (
-    <div className="space-y-8 py-6 max-w-7xl mx-auto px-4" style={{ color: '#1E293B' }}>
+    <div className="space-y-6 py-6 max-w-7xl mx-auto px-4" style={{ color: '#1E293B' }}>
       {/* Header */}
-      <div className="border-b pb-6" style={{ borderColor: '#B8D8CF' }}>
+      <div
+        className="border-b pb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+        style={{ borderColor: '#B8D8CF' }}
+      >
         <div>
           <div
             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold mb-2"
@@ -78,12 +77,25 @@ export const AdminDashboard = () => {
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Administrator Control Center</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight" style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}>
-            Curriculum & Assessment Dashboard
+          <h1
+            className="text-2xl sm:text-3xl font-extrabold tracking-tight"
+            style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}
+          >
+            Workspace
           </h1>
           <p className="text-xs sm:text-sm mt-1" style={{ color: '#475569' }}>
-            Maintain Biology 1st & 2nd Paper syllabus hierarchy, study resources, quizzes, and weekly challenges.
+            Maintain Biology 1st &amp; 2nd Paper curriculum, lessons, exercises, quizzes, and subscriptions.
           </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link
+            to="/admin/profile"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#EAF3ED] text-[#0F766E] border border-[#B8D8CF] hover:bg-[#DCEAE3] transition shadow-2xs"
+          >
+            <span>Curriculum Progress Tracking</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </div>
 
@@ -94,230 +106,89 @@ export const AdminDashboard = () => {
         </div>
       )}
 
-      {/* Stats Bento Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        {/* Papers Stat */}
-        <div className="p-5 rounded-2xl border space-y-3 shadow-2xs" style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Papers</span>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-              <Layers className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold" style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}>
-            {loading ? '...' : stats.papers}
-          </div>
-          <Link to="/admin/papers" className="text-xs font-semibold text-[#0F766E] hover:underline flex items-center gap-1">
-            Manage &rarr;
-          </Link>
-        </div>
-
-        {/* Chapters Stat */}
-        <div className="p-5 rounded-2xl border space-y-3 shadow-2xs" style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Chapters</span>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-              <FileText className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold" style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}>
-            {loading ? '...' : stats.chapters}
-          </div>
-          <Link to="/admin/chapters" className="text-xs font-semibold text-[#0F766E] hover:underline flex items-center gap-1">
-            Manage &rarr;
-          </Link>
-        </div>
-
-        {/* Topics Stat */}
-        <div className="p-5 rounded-2xl border space-y-3 shadow-2xs" style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Topics</span>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-              <Bookmark className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold" style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}>
-            {loading ? '...' : stats.topics}
-          </div>
-          <Link to="/admin/topics" className="text-xs font-semibold text-[#0F766E] hover:underline flex items-center gap-1">
-            Manage &rarr;
-          </Link>
-        </div>
-
-        {/* Quizzes Stat */}
-        <div className="p-5 rounded-2xl border space-y-3 shadow-2xs" style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Quizzes</span>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-              <ClipboardList className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold" style={{ color: '#0F766E', fontFamily: 'Poppins, sans-serif' }}>
-            {loading ? '...' : stats.quizzes}
-          </div>
-          <Link to="/admin/quizzes" className="text-xs font-semibold text-[#0F766E] hover:underline flex items-center gap-1">
-            Manage &rarr;
-          </Link>
-        </div>
-
-        {/* Challenges Stat */}
-        <div className="p-5 rounded-2xl border space-y-3 shadow-2xs col-span-2 md:col-span-1" style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Weekly Arenas</span>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-amber-700 bg-amber-100">
-              <Trophy className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-amber-700" style={{ fontFamily: 'Poppins, sans-serif' }}>
-            {loading ? '...' : stats.challenges}
-          </div>
-          <Link to="/admin/challenges" className="text-xs font-semibold text-amber-700 hover:underline flex items-center gap-1">
-            Manage &rarr;
-          </Link>
-        </div>
-      </div>
-
-      {/* Quick Actions Grid */}
-      <div className="space-y-3">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
-          Administrative Workspaces
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Link
-            to="/admin/papers"
-            className="p-5 rounded-2xl border transition flex items-center justify-between hover:shadow-xs group cursor-pointer"
-            style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-                <Layers className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-[#134E4A] group-hover:text-[#0F766E] transition">
-                  Manage Biology Papers
-                </h4>
-                <p className="text-xs text-[#475569]">Syllabus taxonomy for Paper 1 & 2</p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-[#0F766E] group-hover:translate-x-1 transition" />
-          </Link>
-
-          <Link
-            to="/admin/chapters"
-            className="p-5 rounded-2xl border transition flex items-center justify-between hover:shadow-xs group cursor-pointer"
-            style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-                <FileText className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-[#134E4A] group-hover:text-[#0F766E] transition">
-                  Manage Chapters
-                </h4>
-                <p className="text-xs text-[#475569]">Unique chapter sequencing per paper</p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-[#0F766E] group-hover:translate-x-1 transition" />
-          </Link>
-
-          <Link
-            to="/admin/topics"
-            className="p-5 rounded-2xl border transition flex items-center justify-between hover:shadow-xs group cursor-pointer"
-            style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-                <Bookmark className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-[#134E4A] group-hover:text-[#0F766E] transition">
-                  Manage Topics
-                </h4>
-                <p className="text-xs text-[#475569]">Granular sub-lessons under chapters</p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-[#0F766E] group-hover:translate-x-1 transition" />
-          </Link>
-
-          <Link
-            to="/admin/resources"
-            className="p-5 rounded-2xl border transition flex items-center justify-between hover:shadow-xs group cursor-pointer"
-            style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-                <PlusCircle className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-[#134E4A] group-hover:text-[#0F766E] transition">
-                  Learning Resources
-                </h4>
-                <p className="text-xs text-[#475569]">Notes, diagrams & YouTube lessons</p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-[#0F766E] group-hover:translate-x-1 transition" />
-          </Link>
-
-          <Link
-            to="/admin/quizzes"
-            className="p-5 rounded-2xl border transition flex items-center justify-between hover:shadow-xs group cursor-pointer"
-            style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[#0F766E]" style={{ backgroundColor: '#DCEAE3' }}>
-                <ClipboardList className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-[#134E4A] group-hover:text-[#0F766E] transition">
-                  Quizzes & Questions
-                </h4>
-                <p className="text-xs text-[#475569]">MCQs, answer keys & mark schemes</p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-[#0F766E] group-hover:translate-x-1 transition" />
-          </Link>
-
-          <Link
-            to="/admin/challenges"
-            className="p-5 rounded-2xl border transition flex items-center justify-between hover:shadow-xs group cursor-pointer"
-            style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-amber-700 bg-amber-100">
+      {/* Overview Cards: Weekly Challenges & Premium Subscribers */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Weekly Challenges Overview */}
+        <div
+          className="p-5 rounded-2xl border flex flex-col justify-between shadow-2xs space-y-4"
+          style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-amber-700 bg-amber-100 shrink-0">
                 <Trophy className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-[#134E4A] group-hover:text-[#0F766E] transition">
-                  Weekly Challenges
-                </h4>
-                <p className="text-xs text-[#475569]">Schedule timed competitive tests</p>
+                <h3 className="text-sm font-bold text-[#134E4A]">Weekly Challenges Overview</h3>
+                <p className="text-xs text-[#475569]">
+                  {loadingOverview
+                    ? 'Loading...'
+                    : `${challenges.length} total scheduled • ${activeChallenges.length} currently live`}
+                </p>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-[#0F766E] group-hover:translate-x-1 transition" />
-          </Link>
 
-          <Link
-            to="/admin/premium"
-            className="p-5 rounded-2xl border transition flex items-center justify-between hover:shadow-xs group cursor-pointer"
-            style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-amber-700 bg-amber-100">
+            <span className="text-xs font-extrabold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+              {loadingOverview ? '...' : `${activeChallenges.length} Live`}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-[#DCEAE3]">
+            <span className="text-[11px] text-[#475569]">
+              Schedule competitive arena model tests
+            </span>
+            <Link
+              to="/admin/challenges"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#0F766E] hover:underline cursor-pointer"
+            >
+              <span>Manage Challenges</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Premium Subscribers Overview */}
+        <div
+          className="p-5 rounded-2xl border flex flex-col justify-between shadow-2xs space-y-4"
+          style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-700 bg-emerald-100 shrink-0">
                 <Crown className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-[#134E4A] group-hover:text-[#0F766E] transition">
-                  Premium Subscribers
-                </h4>
-                <p className="text-xs text-[#475569]">Student subscriptions & payment records</p>
+                <h3 className="text-sm font-bold text-[#134E4A]">Premium Subscribers Overview</h3>
+                <p className="text-xs text-[#475569]">
+                  {loadingOverview
+                    ? 'Loading...'
+                    : `${subscriptions.length} total orders • ${activeSubscribers.length} active pass holders`}
+                </p>
               </div>
             </div>
-            <ArrowRight className="w-4 h-4 text-[#0F766E] group-hover:translate-x-1 transition" />
-          </Link>
+
+            <span className="text-xs font-extrabold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+              {loadingOverview ? '...' : `${activeSubscribers.length} Active`}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-[#DCEAE3]">
+            <span className="text-[11px] text-[#475569]">
+              View subscriber pass lifecycles and transactions
+            </span>
+            <Link
+              to="/admin/premium"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#0F766E] hover:underline cursor-pointer"
+            >
+              <span>View Subscribers List</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
       </div>
+
+      {/* Main Interactive Syllabus & Assessment Workspace */}
+      <AdminContentWorkspace />
     </div>
   );
 };

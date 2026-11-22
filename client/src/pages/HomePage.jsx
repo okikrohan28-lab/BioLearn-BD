@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BookOpen, Award, CheckCircle2, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { DoodleBackground, DoodleBackgroundLight } from '../components/DoodleBackground';
 
 export const HomePage = () => {
   const { isAuthenticated, isAdmin, user } = useAuth();
@@ -10,7 +9,6 @@ export const HomePage = () => {
     <div className="space-y-16 py-8">
       {/* Hero Section */}
       <section className="relative text-center space-y-6 max-w-3xl mx-auto px-4 py-16">
-        <DoodleBackground />
         <div className="relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0F766E]/10 border border-[#0F766E]/20 text-[#0F766E] text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5" />
@@ -31,11 +29,11 @@ export const HomePage = () => {
 
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             <Link
-              to="/catalogue"
+              to="/learn"
               className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0F766E] hover:bg-[#134E4A] text-white font-medium shadow-lg transition cursor-pointer"
             >
               <BookOpen className="w-4 h-4" />
-              Browse Biology Syllabus
+              Start Learning Now
               <ArrowRight className="w-4 h-4" />
             </Link>
 
@@ -100,7 +98,6 @@ export const HomePage = () => {
 
       {/* Key Platform Features */}
       <section className="relative max-w-4xl mx-auto px-4 p-6 rounded-2xl bg-[#F5F8F4] border border-[#B8D8CF] shadow-sm overflow-hidden">
-        <DoodleBackgroundLight />
         <div className="relative z-10">
           <h4 className="text-sm font-semibold text-[#0F766E] uppercase tracking-wider mb-4">
             Key Platform Features

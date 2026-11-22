@@ -1,6 +1,10 @@
 const Paper = require('../models/Paper');
 const Chapter = require('../models/Chapter');
 const Topic = require('../models/Topic');
+const ExerciseQuestion = require('../models/ExerciseQuestion');
+const Quiz = require('../models/Quiz');
+const Resource = require('../models/Resource');
+const { extractYoutubeId, getYoutubeThumbnail } = require('../utils/youtube');
 
 // ==================== PAPER SERVICES ====================
 
@@ -166,7 +170,8 @@ const getTopicById = async (id, filter = {}) => {
   return topic;
 };
 
-const createTopic = async ({ chapter_id, topic_no, title, description, status }) => {
+const createTopic = async (topicData) => {
+  const { chapter_id, topic_no, title, description, status } = topicData;
   // Validate parent chapter exists
   const chapter = await Chapter.findById(chapter_id);
   if (!chapter) {
@@ -176,20 +181,22 @@ const createTopic = async ({ chapter_id, topic_no, title, description, status })
   }
 
   // Validate duplicate topic_no within chapter
-  const existing = await Topic.findOne({ chapter_id, topic_no });
+  const existing = await Topic.findOne({ chapter_id, topic_no: Number(topic_no) });
   if (existing) {
     const error = new Error(`Topic ${topic_no} already exists in this chapter`);
     error.statusCode = 409;
     throw error;
   }
 
-  return await Topic.create({
-    chapter_id,
-    topic_no,
-    title,
-    description: description || '',
-    status: status || 'published',
-  });
+  const payload = { ...topicData, topic_no: Number(topic_no) };
+  if (payload.youtube_url) {
+    payload.youtube_video_id = extractYoutubeId(payload.youtube_url) || '';
+    if (!payload.video_thumbnail) {
+      payload.video_thumbnail = getYoutubeThumbnail(payload.youtube_url);
+    }
+  }
+
+  return await Topic.create(payload);
 };
 
 const updateTopic = async (id, updateData) => {
@@ -197,7 +204,7 @@ const updateTopic = async (id, updateData) => {
     const existing = await Topic.findOne({
       _id: { $ne: id },
       chapter_id: updateData.chapter_id,
-      topic_no: updateData.topic_no,
+      topic_no: Number(updateData.topic_no),
     });
     if (existing) {
       const error = new Error(`Topic ${updateData.topic_no} already exists in this chapter`);
@@ -206,9 +213,20 @@ const updateTopic = async (id, updateData) => {
     }
   }
 
+  const payload = { ...updateData };
+  if (payload.topic_no !== undefined) {
+    payload.topic_no = Number(payload.topic_no);
+  }
+  if (payload.youtube_url !== undefined) {
+    payload.youtube_video_id = extractYoutubeId(payload.youtube_url) || '';
+    if (!payload.video_thumbnail) {
+      payload.video_thumbnail = getYoutubeThumbnail(payload.youtube_url);
+    }
+  }
+
   const topic = await Topic.findByIdAndUpdate(
     id,
-    { $set: updateData },
+    { $set: payload },
     { new: true, runValidators: true }
   ).populate('chapter_id', 'title chapter_no paper_id');
 
@@ -269,6 +287,199 @@ const getFullCatalogue = async (isAdmin = false) => {
   }));
 };
 
+const getCurriculumProgress = async () => {
+  const [papers, chapters, topics, exercises, quizzes, resources] = await Promise.all([
+    Paper.find().sort({ title: 1 }).lean(),
+    Chapter.find().sort({ chapter_no: 1 }).lean(),
+    Topic.find().sort({ topic_no: 1 }).lean(),
+    ExerciseQuestion.find().lean(),
+    Quiz.find({ quiz_type: 'topic' }).lean(),
+    Resource.find().lean(),
+  ]);
+
+  // Aggregate exercises by topic
+  const exercisesByTopic = {};
+  exercises.forEach((ex) => {
+    const tId = ex.topic_id?.toString();
+    if (tId) exercisesByTopic[tId] = (exercisesByTopic[tId] || 0) + 1;
+  });
+
+  // Aggregate quizzes by topic
+  const quizzesByTopic = {};
+  quizzes.forEach((qz) => {
+    const tId = qz.topic_id?.toString();
+    if (tId) quizzesByTopic[tId] = (quizzesByTopic[tId] || 0) + 1;
+  });
+
+  // Aggregate resources by topic
+  const resourcesByTopic = {};
+  resources.forEach((r) => {
+    const tId = r.topic_id?.toString();
+    if (tId) {
+      if (!resourcesByTopic[tId]) {
+        resourcesByTopic[tId] = { notes: 0, diagrams: 0, videos: 0, total: 0 };
+      }
+      resourcesByTopic[tId].total++;
+      if (r.resource_type === 'diagram') resourcesByTopic[tId].diagrams++;
+      else if (r.resource_type === 'youtube' || r.resource_type === 'video') resourcesByTopic[tId].videos++;
+      else resourcesByTopic[tId].notes++;
+    }
+  });
+
+  let topicsCompleted = 0;
+  let missingExplanations = 0;
+  let withoutExercises = 0;
+  let withoutQuizzes = 0;
+  let withoutNotes = 0;
+  let withoutDiagrams = 0;
+  let withoutVideos = 0;
+
+  const analyzedTopics = topics.map((t) => {
+    const tId = t._id.toString();
+    const exCount = exercisesByTopic[tId] || 0;
+    const qzCount = quizzesByTopic[tId] || 0;
+    const resCount = resourcesByTopic[tId] || { notes: 0, diagrams: 0, videos: 0, total: 0 };
+    const hasVideo = Boolean(t.youtube_url) || resCount.videos > 0;
+    const hasExplanation = Boolean(
+      (t.content_blocks && t.content_blocks.length > 0) ||
+      (t.introduction && t.introduction.trim().length > 10) ||
+      (t.rich_content && t.rich_content.trim().length > 10)
+    );
+    const hasNotes = resCount.notes > 0;
+    const hasDiagrams = resCount.diagrams > 0;
+
+    const missing = [];
+    if (!hasExplanation) {
+      missing.push('missing explanation');
+      missingExplanations++;
+    }
+    if (exCount === 0) {
+      missing.push('missing MCQ exercises');
+      withoutExercises++;
+    }
+    if (qzCount === 0) {
+      missing.push('missing formal quiz');
+      withoutQuizzes++;
+    }
+    if (!hasNotes) {
+      missing.push('missing notes');
+      withoutNotes++;
+    }
+    if (!hasDiagrams) {
+      missing.push('missing diagrams');
+      withoutDiagrams++;
+    }
+    if (!hasVideo) {
+      missing.push('missing video lesson');
+      withoutVideos++;
+    }
+
+    const isComplete = hasExplanation && (exCount > 0 || qzCount > 0) && (hasNotes || hasDiagrams || hasVideo);
+    if (isComplete) topicsCompleted++;
+
+    return {
+      _id: t._id,
+      title: t.title,
+      topic_no: t.topic_no,
+      chapter_id: t.chapter_id,
+      is_free: t.is_free,
+      hasExplanation,
+      exerciseCount: exCount,
+      quizCount: qzCount,
+      notesCount: resCount.notes,
+      diagramsCount: resCount.diagrams,
+      videosCount: (t.youtube_url ? 1 : 0) + resCount.videos,
+      missing,
+      isComplete,
+    };
+  });
+
+  // Group topics by chapter
+  const topicsByChapter = {};
+  analyzedTopics.forEach((t) => {
+    const chId = t.chapter_id?.toString();
+    if (chId) {
+      if (!topicsByChapter[chId]) topicsByChapter[chId] = [];
+      topicsByChapter[chId].push(t);
+    }
+  });
+
+  let chaptersCompleted = 0;
+  const analyzedChapters = chapters.map((ch) => {
+    const chId = ch._id.toString();
+    const chTopics = topicsByChapter[chId] || [];
+    let statusText = 'Complete';
+    let isComplete = false;
+
+    if (chTopics.length === 0) {
+      statusText = 'Missing topics';
+    } else {
+      const incompleteTopics = chTopics.filter((t) => !t.isComplete);
+      if (incompleteTopics.length === 0) {
+        statusText = 'Complete';
+        isComplete = true;
+        chaptersCompleted++;
+      } else {
+        const missingSet = new Set();
+        incompleteTopics.forEach((t) => t.missing.forEach((m) => missingSet.add(m)));
+        statusText = `Incomplete (${Array.from(missingSet).slice(0, 2).join(', ')})`;
+      }
+    }
+
+    return {
+      _id: ch._id,
+      paper_id: ch.paper_id,
+      chapter_no: ch.chapter_no,
+      title: ch.title,
+      topicsCount: chTopics.length,
+      topics: chTopics,
+      statusText,
+      isComplete,
+    };
+  });
+
+  // Group chapters by paper
+  const chaptersByPaper = {};
+  analyzedChapters.forEach((ch) => {
+    const pId = ch.paper_id?.toString();
+    if (pId) {
+      if (!chaptersByPaper[pId]) chaptersByPaper[pId] = [];
+      chaptersByPaper[pId].push(ch);
+    }
+  });
+
+  const analyzedPapers = papers.map((paper) => {
+    const pId = paper._id.toString();
+    const pChapters = chaptersByPaper[pId] || [];
+    return {
+      _id: paper._id,
+      title: paper.title,
+      subject: paper.subject,
+      chapters: pChapters,
+    };
+  });
+
+  const completionPercentage = topics.length > 0 ? Math.round((topicsCompleted / topics.length) * 100) : 0;
+
+  return {
+    overview: {
+      totalPapers: papers.length,
+      totalChapters: chapters.length,
+      totalTopics: topics.length,
+      chaptersCompleted,
+      topicsCompleted,
+      completionPercentage,
+      missingExplanations,
+      withoutExercises,
+      withoutQuizzes,
+      withoutNotes,
+      withoutDiagrams,
+      withoutVideos,
+    },
+    papers: analyzedPapers,
+  };
+};
+
 module.exports = {
   // Papers
   getPapers,
@@ -290,4 +501,5 @@ module.exports = {
   deleteTopic,
   // Hierarchical
   getFullCatalogue,
+  getCurriculumProgress,
 };

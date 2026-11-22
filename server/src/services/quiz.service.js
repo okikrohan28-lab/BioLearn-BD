@@ -1,6 +1,8 @@
 const Quiz = require('../models/Quiz');
 const Question = require('../models/Question');
 const QuizAttempt = require('../models/QuizAttempt');
+const WeeklyChallenge = require('../models/WeeklyChallenge');
+const { checkActiveSubscription } = require('./subscription.service');
 
 const getQuizzes = async (query, isAdmin = false) => {
   const filter = {};
@@ -64,16 +66,49 @@ const startQuiz = async (quizId, studentId) => {
     throw error;
   }
 
+  // If this is a weekly challenge quiz, enforce timeline and subscription
+  if (quiz.quiz_type === 'weekly') {
+    const challenge = await WeeklyChallenge.findOne({ quiz_id: quizId });
+    if (challenge) {
+      const now = new Date();
+      if (now < challenge.start_date) {
+        const error = new Error('This weekly challenge has not started yet.');
+        error.statusCode = 400;
+        throw error;
+      }
+      if (now > challenge.end_date) {
+        const error = new Error('This weekly challenge has ended.');
+        error.statusCode = 400;
+        throw error;
+      }
+      if (challenge.is_premium_only) {
+        const hasActive = await checkActiveSubscription(studentId);
+        if (!hasActive) {
+          const error = new Error('This weekly challenge requires an active BioLearn BD Premium subscription.');
+          error.statusCode = 403;
+          throw error;
+        }
+      }
+    }
+  }
+
   // Check if student already submitted
   const existingAttempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId, status: 'submitted' });
   if (existingAttempt) {
     const error = new Error('You have already submitted this quiz');
     error.statusCode = 409;
+    error.already_attempted = true;
+    error.attempt_id = existingAttempt._id;
     throw error;
   }
 
   // Questions WITHOUT correct_answer
   const questions = await Question.find({ quiz_id: quizId }).sort({ order: 1, createdAt: 1 }).select('-correct_answer');
+  if (questions.length === 0) {
+    const error = new Error('No published questions are available for this quiz yet.');
+    error.statusCode = 400;
+    throw error;
+  }
 
   // Create or return existing in_progress attempt
   let attempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId, status: 'in_progress' });
@@ -110,6 +145,16 @@ const submitQuiz = async (quizId, studentId, answers) => {
     throw error;
   }
 
+  // If this is a weekly challenge quiz, verify deadline
+  if (quiz.quiz_type === 'weekly') {
+    const challenge = await WeeklyChallenge.findOne({ quiz_id: quizId });
+    if (challenge && new Date() > challenge.end_date) {
+      const error = new Error('This weekly challenge has ended and can no longer be submitted.');
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
   // Fetch questions WITH correct_answer for server-side scoring
   const questions = await Question.find({ quiz_id: quizId }).select('+correct_answer');
 
@@ -137,8 +182,14 @@ const submitQuiz = async (quizId, studentId, answers) => {
     }
   });
 
-  const total_marks = quiz.total_marks;
-  const score = total_marks > 0 ? Math.round((obtained_marks / total_marks) * 100) : 0;
+  const questionTotalMarks = questions.reduce((sum, q) => sum + (q.positive_marks || 0), 0);
+  const total_marks = questionTotalMarks || quiz.total_marks || 1;
+  const score = Math.round((obtained_marks / total_marks) * 100);
+
+  if (quiz.total_marks !== total_marks) {
+    quiz.total_marks = total_marks;
+    await quiz.save();
+  }
 
   attempt.answers = answers || [];
   attempt.score = score;
@@ -156,7 +207,11 @@ const submitQuiz = async (quizId, studentId, answers) => {
 
 // Get a student's attempt for a quiz
 const getAttemptByQuizAndStudent = async (quizId, studentId) => {
-  const attempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId });
+  const attempt = await QuizAttempt.findOne({
+    student_id: studentId,
+    quiz_id: quizId,
+    status: 'submitted',
+  });
   if (!attempt) {
     const error = new Error('No attempt found for this quiz');
     error.statusCode = 404;
@@ -179,10 +234,13 @@ const getAttemptById = async (attemptId, studentId) => {
     throw error;
   }
 
-  let questions = null;
+  const targetQuizId = attempt.quiz_id?._id || attempt.quiz_id;
+  let questions = [];
   if (attempt.status === 'submitted') {
     // Return with correct_answer for review
-    questions = await Question.find({ quiz_id: attempt.quiz_id }).select('+correct_answer').sort({ order: 1 });
+    questions = await Question.find({ quiz_id: targetQuizId }).select('+correct_answer').sort({ order: 1, createdAt: 1 });
+  } else {
+    questions = await Question.find({ quiz_id: targetQuizId }).select('-correct_answer').sort({ order: 1, createdAt: 1 });
   }
 
   return { attempt, questions };

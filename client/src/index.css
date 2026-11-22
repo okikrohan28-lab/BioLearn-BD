@@ -35,3 +35,99 @@ h1, h2, h3, h4, h5, h6 {
   background-color: #14B8A6;
   color: #fff;
 }
+
+/* ==================== SCIENTIFIC DOODLE FLOATING ANIMATIONS ==================== */
+@keyframes floatGentle1 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  33% {
+    transform: translateY(-16px) translateX(6px) rotate(2.5deg);
+  }
+  66% {
+    transform: translateY(-8px) translateX(-4px) rotate(-1.5deg);
+  }
+}
+
+@keyframes floatGentle2 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  40% {
+    transform: translateY(-18px) translateX(-8px) rotate(-2deg);
+  }
+  75% {
+    transform: translateY(-6px) translateX(6px) rotate(1.5deg);
+  }
+}
+
+@keyframes floatGentle3 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-12px) translateX(8px) rotate(2deg);
+  }
+  70% {
+    transform: translateY(-20px) translateX(-5px) rotate(-1deg);
+  }
+}
+
+@keyframes floatGentle4 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  45% {
+    transform: translateY(-15px) translateX(-6px) rotate(-2deg);
+  }
+  80% {
+    transform: translateY(-5px) translateX(7px) rotate(2deg);
+  }
+}
+
+@keyframes floatGentle5 {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  35% {
+    transform: translateY(-14px) translateX(5px) rotate(1.5deg);
+  }
+  65% {
+    transform: translateY(-22px) translateX(-7px) rotate(-2deg);
+  }
+}
+
+.doodle-float-1 {
+  animation: floatGentle1 18s ease-in-out infinite;
+}
+
+.doodle-float-2 {
+  animation: floatGentle2 22s ease-in-out infinite;
+  animation-delay: -5s;
+}
+
+.doodle-float-3 {
+  animation: floatGentle3 16s ease-in-out infinite;
+  animation-delay: -10s;
+}
+
+.doodle-float-4 {
+  animation: floatGentle4 25s ease-in-out infinite;
+  animation-delay: -3s;
+}
+
+.doodle-float-5 {
+  animation: floatGentle5 20s ease-in-out infinite;
+  animation-delay: -8s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doodle-float-1,
+  .doodle-float-2,
+  .doodle-float-3,
+  .doodle-float-4,
+  .doodle-float-5 {
+    animation: none !important;
+    transform: none !important;
+  }
+}

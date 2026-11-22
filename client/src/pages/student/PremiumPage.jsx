@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getMySubscription, createSubscription } from '../../services/contentService';
-import { DoodleBackground } from '../../components/DoodleBackground';
 import {
   Sparkles,
   CheckCircle2,
@@ -74,8 +73,6 @@ export const PremiumPage = () => {
 
   return (
     <div className="relative min-h-screen py-10" style={{ backgroundColor: '#EAF3ED' }}>
-      <DoodleBackground />
-
       <div className="relative z-10 max-w-4xl mx-auto px-4 space-y-10">
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto space-y-4">

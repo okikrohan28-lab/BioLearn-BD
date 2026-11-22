@@ -1,5 +1,23 @@
 const mongoose = require('mongoose');
 
+const contentBlockSchema = new mongoose.Schema(
+  {
+    block_type: {
+      type: String,
+      enum: ['heading', 'subheading', 'paragraph', 'image', 'list', 'table', 'note'],
+      default: 'paragraph',
+    },
+    content: { type: String, default: '' },
+    image_url: { type: String, default: '' },
+    image_caption: { type: String, default: '' },
+    list_items: [{ type: String }],
+    table_headers: [{ type: String }],
+    table_rows: [[{ type: String }]],
+    order: { type: Number, default: 0 },
+  },
+  { _id: true }
+);
+
 const topicSchema = new mongoose.Schema(
   {
     chapter_id: {
@@ -24,6 +42,40 @@ const topicSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    introduction: {
+      type: String,
+      default: '',
+    },
+    content_blocks: [contentBlockSchema],
+    rich_content: {
+      type: String,
+      default: '',
+    },
+    video_title: {
+      type: String,
+      default: '',
+    },
+    youtube_url: {
+      type: String,
+      default: '',
+    },
+    youtube_video_id: {
+      type: String,
+      default: '',
+    },
+    video_thumbnail: {
+      type: String,
+      default: '',
+    },
+    is_free: {
+      type: Boolean,
+      default: true,
+    },
+    access_level: {
+      type: String,
+      enum: ['free', 'student', 'premium'],
+      default: 'free',
+    },
     status: {
       type: String,
       enum: ['published', 'draft', 'archived'],
@@ -37,5 +89,6 @@ const topicSchema = new mongoose.Schema(
 
 // Compound unique index ensuring unique topic numbers per chapter
 topicSchema.index({ chapter_id: 1, topic_no: 1 }, { unique: true });
+topicSchema.index({ status: 1, access_level: 1, is_free: 1 });
 
 module.exports = mongoose.model('Topic', topicSchema);

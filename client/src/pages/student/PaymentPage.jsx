@@ -7,7 +7,6 @@ import {
   initiatePayment,
   confirmDemoPayment,
 } from '../../services/contentService';
-import { DoodleBackgroundLight } from '../../components/DoodleBackground';
 import {
   ExternalLink,
   ShieldAlert,
@@ -95,8 +94,6 @@ export const PaymentPage = () => {
 
   return (
     <div className="relative min-h-screen py-10" style={{ backgroundColor: '#EAF3ED' }}>
-      <DoodleBackgroundLight />
-
       <div className="relative z-10 max-w-2xl mx-auto px-4 space-y-8">
         {/* Top Breadcrumb */}
         <div className="flex items-center justify-between">

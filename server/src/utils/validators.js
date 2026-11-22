@@ -51,8 +51,17 @@ const topicSchema = z.object({
     topic_no: z.coerce.number({ required_error: 'Topic number is required' }).int().min(1, 'Topic number must be at least 1'),
     title: z.string({ required_error: 'Title is required' }).trim().min(2, 'Title must be at least 2 characters'),
     description: z.string().trim().optional(),
+    introduction: z.string().optional(),
+    content_blocks: z.array(z.any()).optional(),
+    rich_content: z.string().optional(),
+    is_free: z.boolean().optional(),
+    access_level: z.enum(['free', 'student', 'premium']).optional(),
+    video_title: z.string().optional(),
+    youtube_url: z.string().optional(),
+    youtube_video_id: z.string().optional(),
+    video_thumbnail: z.string().optional(),
     status: z.enum(['published', 'draft', 'archived']).default('published'),
-  }),
+  }).passthrough(),
 });
 
 module.exports = {

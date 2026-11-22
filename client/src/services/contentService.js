@@ -5,6 +5,10 @@ export const getCatalogue = async () => {
   return await api.get('/catalogue');
 };
 
+export const getCurriculumProgress = async () => {
+  return await api.get('/catalogue/curriculum-progress');
+};
+
 // Papers
 export const getPapers = async () => {
   return await api.get('/papers');
@@ -48,6 +52,10 @@ export const deleteChapter = async (id) => {
 export const getTopics = async (chapterId) => {
   const url = chapterId ? `/topics?chapterId=${chapterId}` : '/topics';
   return await api.get(url);
+};
+
+export const getTopicById = async (id) => {
+  return await api.get(`/topics/${id}`);
 };
 
 export const createTopic = async (data) => {
@@ -104,6 +112,11 @@ export const getChallengeById = async (id) => api.get(`/challenges/${id}`);
 export const createChallenge = async (data) => api.post('/challenges', data);
 export const updateChallenge = async (id, data) => api.put(`/challenges/${id}`, data);
 export const deleteChallenge = async (id) => api.delete(`/challenges/${id}`);
+export const getChallengeQuestions = async (challengeId) => api.get(`/challenges/${challengeId}/questions`);
+export const addChallengeQuestion = async (challengeId, data) => api.post(`/challenges/${challengeId}/questions`, data);
+export const bulkAddChallengeQuestions = async (challengeId, questions) => api.post(`/challenges/${challengeId}/questions/bulk`, { questions });
+export const updateChallengeQuestion = async (challengeId, questionId, data) => api.put(`/challenges/${challengeId}/questions/${questionId}`, data);
+export const deleteChallengeQuestion = async (challengeId, questionId) => api.delete(`/challenges/${challengeId}/questions/${questionId}`);
 export const startChallenge = async (id) => api.get(`/challenges/${id}/start`);
 export const submitChallenge = async (id, answers) => api.post(`/challenges/${id}/submit`, { answers });
 
@@ -116,10 +129,25 @@ export const getAllSubscriptions = async () => api.get('/subscriptions');
 export const initiatePayment = async (data) => api.post('/payments', data);
 export const confirmDemoPayment = async (paymentId) => api.post(`/payments/${paymentId}/confirm-demo`);
 
+// Exercises (W3Schools-style practice MCQs)
+export const getTopicExercises = async (topicId) => api.get(`/exercises/topic/${topicId}`);
+export const getAdminTopicExercises = async (topicId) => api.get(`/exercises/admin/topic/${topicId}`);
+export const submitTopicExercises = async (topicId, answers) => api.post(`/exercises/topic/${topicId}/submit`, { answers });
+export const createExercise = async (data) => api.post('/exercises', data);
+export const createBulkExercises = async (topicId, questions) => api.post('/exercises/bulk', { topic_id: topicId, questions });
+export const updateExercise = async (id, data) => api.put(`/exercises/${id}`, data);
+export const deleteExercise = async (id) => api.delete(`/exercises/${id}`);
+
 // Helper to resolve static asset / uploaded file URLs
 export const resolveFileUrl = (url) => {
   if (!url) return '';
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  const cleanUrl = url.startsWith('/') ? url : `/${url}`;
+
+  // In browser environment on localhost, relative path avoids cross-origin iframe blocking
+  if (typeof window !== 'undefined' && window.location.hostname === 'localhost' && cleanUrl.startsWith('/uploads/')) {
+    return cleanUrl;
+  }
   const backendBase = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
-  return `${backendBase}${url.startsWith('/') ? '' : '/'}${url}`;
+  return `${backendBase}${cleanUrl}`;
 };

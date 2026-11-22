@@ -7,7 +7,7 @@ const Topic = require('../models/Topic');
 
 const seedDatabase = async () => {
   try {
-    // 1. Seed Superadmin if not exists
+    // 1. Seed Administrator if not exists
     const adminEmail = 'admin@biolearnbd.com';
     let admin = await Admin.findOne({ email: adminEmail });
     if (!admin) {
@@ -15,11 +15,15 @@ const seedDatabase = async () => {
       admin = await Admin.create({
         name: 'System Administrator',
         email: adminEmail,
-        role: 'superadmin',
+        role: 'admin',
         password_hash,
       });
       console.log(`✅ Default admin created: ${adminEmail} / Admin@123456`);
     } else {
+      if (admin.role !== 'admin') {
+        admin.role = 'admin';
+        await admin.save();
+      }
       console.log(`ℹ️ Admin already exists: ${adminEmail}`);
     }
 
