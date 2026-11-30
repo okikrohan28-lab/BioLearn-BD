@@ -23,7 +23,9 @@ import {
   X,
   HelpCircle,
   ListPlus,
+  Sparkles,
 } from 'lucide-react';
+import { AiQuestionGeneratorModal } from '../../components/AiQuestionGeneratorModal';
 
 export const ManageQuizzesPage = () => {
   const [quizzes, setQuizzes] = useState([]);
@@ -38,6 +40,7 @@ export const ManageQuizzesPage = () => {
 
   // Quiz Modal State
   const [isQuizModalOpen, setIsQuizModalOpen] = useState(false);
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [quizFormData, setQuizFormData] = useState({
     title: '',
@@ -770,6 +773,14 @@ export const ManageQuizzesPage = () => {
 
               <div className="flex items-center gap-2">
                 <button
+                  onClick={() => setIsAiModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs text-white transition shadow-sm cursor-pointer hover:opacity-95 bg-gradient-to-r from-purple-600 to-indigo-600"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>AI Question Generator</span>
+                </button>
+
+                <button
                   onClick={openCreateQuestionModal}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold text-xs text-white transition shadow-sm cursor-pointer hover:opacity-95"
                   style={{ backgroundColor: '#0F766E' }}
@@ -824,7 +835,19 @@ export const ManageQuizzesPage = () => {
                           {idx + 1}
                         </span>
                         <div>
-                          <h4 className="text-sm font-bold text-slate-900">{q.question_text}</h4>
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-sm font-bold text-slate-900">{q.question_text}</h4>
+                            {q.source === 'ai_generated' && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                                AI Generated
+                              </span>
+                            )}
+                            {q.status === 'draft' && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                Draft
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[11px] font-semibold text-[#0F766E]">
                             +{q.positive_marks} Marks
                           </span>
@@ -1259,6 +1282,20 @@ export const ManageQuizzesPage = () => {
           </div>
         </div>
       )}
+
+      {/* AI Question Generator & Human-in-the-Loop Review Studio */}
+      <AiQuestionGeneratorModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        quiz={activeQuizForQuestions}
+        onQuestionsUpdated={async () => {
+          if (activeQuizForQuestions?._id) {
+            const res = await getQuestions(activeQuizForQuestions._id);
+            setQuestions(res.data || []);
+            fetchQuizzes();
+          }
+        }}
+      />
     </div>
   );
 };

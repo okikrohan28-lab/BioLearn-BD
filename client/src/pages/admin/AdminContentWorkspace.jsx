@@ -56,6 +56,7 @@ import {
   UploadCloud,
   Paperclip,
 } from 'lucide-react';
+import { AiQuestionGeneratorModal } from '../../components/AiQuestionGeneratorModal';
 
 export const AdminContentWorkspace = () => {
   // Papers (Fixed Two-Paper Structure: 1st Paper Botany & 2nd Paper Zoology)
@@ -129,6 +130,7 @@ export const AdminContentWorkspace = () => {
   const [quizModalOpen, setQuizModalOpen] = useState(false);
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [quizFormData, setQuizFormData] = useState({ title: '', time_limit_minutes: 15, total_marks: 10, pass_marks: 5, status: 'published' });
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
 
   // Topic Resources
   const [resources, setResources] = useState([]);
@@ -1390,6 +1392,14 @@ export const AdminContentWorkspace = () => {
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
+                            onClick={() => setIsAiModalOpen(true)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Generate with AI</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEditQuizModal(quizzes[0])}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#B8D8CF] text-[#134E4A] hover:bg-white transition flex items-center gap-1.5 cursor-pointer"
                           >
@@ -2331,6 +2341,23 @@ export const AdminContentWorkspace = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {/* AI Question Generator Modal */}
+      {quizzes.length > 0 && (
+        <AiQuestionGeneratorModal
+          isOpen={isAiModalOpen}
+          onClose={() => setIsAiModalOpen(false)}
+          quiz={quizzes[0]}
+          onQuestionsUpdated={async () => {
+            if (quizzes[0]?._id) {
+              const qqRes = await getQuestions(quizzes[0]._id);
+              setQuizQuestions(qqRes.data || []);
+              const updatedQ = await getQuizzes({ topicId: selectedTopic._id });
+              setQuizzes(updatedQ.data || quizzes);
+            }
+          }}
+        />
       )}
     </div>
   );

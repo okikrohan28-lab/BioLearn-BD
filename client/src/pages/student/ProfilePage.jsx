@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { User, Mail, Phone, Shield, Save, CheckCircle, AlertCircle } from 'lucide-react';
+import { User, Mail, Phone, Shield, Save, CheckCircle, AlertCircle, TrendingUp, Trophy, Award, ArrowRight, FileText } from 'lucide-react';
 
 export const ProfilePage = () => {
   const { user, updateStudentProfile } = useAuth();
@@ -80,6 +81,73 @@ export const ProfilePage = () => {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Academic Hub Quick Links */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Link
+            to="/progress"
+            className="p-3.5 rounded-2xl border border-[#B8D8CF] bg-white hover:bg-[#EAF3ED] transition flex items-center justify-between group"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-teal-100 text-[#0F766E] flex items-center justify-center">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-[#134E4A] block">Progress &amp; Weak Areas</span>
+                <span className="text-[10px] text-[#475569]">Curriculum mastery</span>
+              </div>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-[#0F766E] opacity-0 group-hover:opacity-100 transition" />
+          </Link>
+
+          <Link
+            to="/performance-report"
+            className="p-3.5 rounded-2xl border border-[#B8D8CF] bg-white hover:bg-[#EAF3ED] transition flex items-center justify-between group"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center">
+                <FileText className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-[#134E4A] block">Performance Report</span>
+                <span className="text-[10px] text-[#475569]">Detailed audit &amp; history</span>
+              </div>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-[#0F766E] opacity-0 group-hover:opacity-100 transition" />
+          </Link>
+
+          <Link
+            to="/achievements"
+            className="p-3.5 rounded-2xl border border-[#B8D8CF] bg-white hover:bg-[#EAF3ED] transition flex items-center justify-between group"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
+                <Trophy className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-[#134E4A] block">Badges &amp; Honors</span>
+                <span className="text-[10px] text-[#475569]">Unlock achievements</span>
+              </div>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-[#0F766E] opacity-0 group-hover:opacity-100 transition" />
+          </Link>
+
+          <Link
+            to="/leaderboard"
+            className="p-3.5 rounded-2xl border border-[#B8D8CF] bg-white hover:bg-[#EAF3ED] transition flex items-center justify-between group"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                <Award className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-[#134E4A] block">Leaderboard</span>
+                <span className="text-[10px] text-[#475569]">National ranking</span>
+              </div>
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-[#0F766E] opacity-0 group-hover:opacity-100 transition" />
+          </Link>
         </div>
 
         {/* Notifications */}

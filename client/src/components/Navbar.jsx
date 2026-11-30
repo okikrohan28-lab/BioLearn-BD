@@ -13,6 +13,10 @@ import {
   Crown,
   ChevronDown,
   Layers,
+  TrendingUp,
+  Award,
+  BarChart2,
+  FileText,
 } from 'lucide-react';
 
 export const Navbar = () => {
@@ -126,6 +130,13 @@ export const Navbar = () => {
                 <span>Workspace</span>
               </Link>
               <Link
+                to="/admin/analytics"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-[#134E4A] border border-[#B8D8CF] hover:bg-[#EAF3ED] transition"
+              >
+                <BarChart2 className="w-3.5 h-3.5 text-[#0F766E]" />
+                <span className="hidden sm:inline">Analytics</span>
+              </Link>
+              <Link
                 to="/admin/profile"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-[#134E4A] border border-[#B8D8CF] hover:bg-[#EAF3ED] transition"
               >
@@ -211,6 +222,24 @@ export const Navbar = () => {
                   )}
                 </div>
 
+                {isAuthenticated && (
+                  <>
+                    <NavLink to="/progress" className={navLinkClass}>
+                      <TrendingUp className="w-3.5 h-3.5 text-[#0F766E]" />
+                      <span>Progress</span>
+                    </NavLink>
+                    <NavLink to="/performance-report" className={navLinkClass}>
+                      <FileText className="w-3.5 h-3.5 text-[#0F766E]" />
+                      <span>Report</span>
+                    </NavLink>
+                  </>
+                )}
+
+                <NavLink to="/leaderboard" className={navLinkClass}>
+                  <Award className="w-3.5 h-3.5 text-[#0F766E]" />
+                  <span>Leaderboard</span>
+                </NavLink>
+
                 <NavLink to="/challenges" className={navLinkClass}>
                   <Trophy className="w-3.5 h-3.5 text-[#0F766E]" />
                   <span>Challenges</span>
@@ -252,7 +281,7 @@ export const Navbar = () => {
                       to="/register"
                       className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#134E4A] rounded-lg shadow-xs transition"
                     >
-                      Register
+                      Sign Up
                     </Link>
                   </div>
                 )}
@@ -300,6 +329,24 @@ export const Navbar = () => {
             </button>
           </div>
 
+          {isAuthenticated && (
+            <>
+              <NavLink to="/progress" className={navLinkClass}>
+                <TrendingUp className="w-4 h-4 text-[#0F766E]" />
+                <span>Progress</span>
+              </NavLink>
+              <NavLink to="/performance-report" className={navLinkClass}>
+                <FileText className="w-4 h-4 text-[#0F766E]" />
+                <span>Performance Report</span>
+              </NavLink>
+            </>
+          )}
+
+          <NavLink to="/leaderboard" className={navLinkClass}>
+            <Award className="w-4 h-4 text-[#0F766E]" />
+            <span>Leaderboard</span>
+          </NavLink>
+
           <NavLink to="/challenges" className={navLinkClass}>
             <Trophy className="w-4 h-4 text-[#0F766E]" />
             <span>Challenges</span>
@@ -336,7 +383,7 @@ export const Navbar = () => {
                 to="/register"
                 className="w-full text-center py-2 text-xs font-medium text-white bg-[#0F766E] rounded-lg shadow-xs"
               >
-                Register
+                Sign Up
               </Link>
             </div>
           )}

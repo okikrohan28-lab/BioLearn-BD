@@ -81,13 +81,11 @@ const startQuiz = async (quizId, studentId) => {
         error.statusCode = 400;
         throw error;
       }
-      if (challenge.is_premium_only) {
-        const hasActive = await checkActiveSubscription(studentId);
-        if (!hasActive) {
-          const error = new Error('This weekly challenge requires an active BioLearn BD Premium subscription.');
-          error.statusCode = 403;
-          throw error;
-        }
+      const hasActive = await checkActiveSubscription(studentId);
+      if (!hasActive) {
+        const error = new Error('This weekly challenge requires an active BioLearn BD Premium subscription.');
+        error.statusCode = 403;
+        throw error;
       }
     }
   }
@@ -102,8 +100,11 @@ const startQuiz = async (quizId, studentId) => {
     throw error;
   }
 
-  // Questions WITHOUT correct_answer
-  const questions = await Question.find({ quiz_id: quizId }).sort({ order: 1, createdAt: 1 }).select('-correct_answer');
+  // Questions WITHOUT correct_answer - only published/approved questions
+  const questions = await Question.find({
+    quiz_id: quizId,
+    status: { $ne: 'draft' },
+  }).sort({ order: 1, createdAt: 1 }).select('-correct_answer');
   if (questions.length === 0) {
     const error = new Error('No published questions are available for this quiz yet.');
     error.statusCode = 400;
@@ -145,18 +146,29 @@ const submitQuiz = async (quizId, studentId, answers) => {
     throw error;
   }
 
-  // If this is a weekly challenge quiz, verify deadline
+  // If this is a weekly challenge quiz, verify deadline and subscription (5.4)
   if (quiz.quiz_type === 'weekly') {
     const challenge = await WeeklyChallenge.findOne({ quiz_id: quizId });
-    if (challenge && new Date() > challenge.end_date) {
-      const error = new Error('This weekly challenge has ended and can no longer be submitted.');
-      error.statusCode = 400;
-      throw error;
+    if (challenge) {
+      if (new Date() > challenge.end_date) {
+        const error = new Error('This weekly challenge has ended and can no longer be submitted.');
+        error.statusCode = 400;
+        throw error;
+      }
+      const hasActive = await checkActiveSubscription(studentId);
+      if (!hasActive) {
+        const error = new Error('This weekly challenge requires an active BioLearn BD Premium subscription.');
+        error.statusCode = 403;
+        throw error;
+      }
     }
   }
 
-  // Fetch questions WITH correct_answer for server-side scoring
-  const questions = await Question.find({ quiz_id: quizId }).select('+correct_answer');
+  // Fetch questions WITH correct_answer for server-side scoring (excluding drafts)
+  const questions = await Question.find({
+    quiz_id: quizId,
+    status: { $ne: 'draft' },
+  }).select('+correct_answer');
 
   let obtained_marks = 0;
   let correct_count = 0;

@@ -105,7 +105,7 @@ export const HomePage = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#475569]">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#0F766E] shrink-0" />
-              <span>Student Registration &amp; Secure Authentication</span>
+              <span>Student Sign Up &amp; Secure Authentication</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#0F766E] shrink-0" />

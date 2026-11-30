@@ -39,8 +39,25 @@ const questionSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    source: {
+      type: String,
+      enum: ['manual', 'ai_generated'],
+      default: 'manual',
+    },
+    status: {
+      type: String,
+      enum: ['draft', 'approved', 'published'],
+      default: 'published',
+    },
+    ai_metadata: {
+      difficulty: { type: String, default: 'Standard' },
+      topic_name: { type: String, default: '' },
+      generated_at: { type: Date, default: Date.now },
+    },
   },
   { timestamps: true }
 );
+
+questionSchema.index({ quiz_id: 1, status: 1 });
 
 module.exports = mongoose.model('Question', questionSchema);

@@ -102,6 +102,13 @@ export const createBulkQuestions = async (quizId, questions) => api.post('/quest
 export const updateQuestion = async (id, data) => api.put(`/questions/${id}`, data);
 export const deleteQuestion = async (id) => api.delete(`/questions/${id}`);
 
+// Sprint 4 Deliverables 3.5 & 3.6: AI Question Generation & Review
+export const generateAiQuestions = async (data) => api.post('/questions/ai/generate', data);
+export const saveDraftQuestions = async (quizId, drafts) => api.post('/questions/ai/save-drafts', { quiz_id: quizId, drafts });
+export const getDraftQuestions = async (quizId) => api.get(`/questions/drafts?quizId=${quizId}`);
+export const approveDraftQuestion = async (id, data) => api.put(`/questions/${id}/approve`, data);
+export const bulkApproveDraftQuestions = async (quizId, questionIds) => api.post('/questions/drafts/bulk-approve', { quiz_id: quizId, question_ids: questionIds });
+
 // Attempts
 export const getAttemptDetail = async (attemptId) => api.get(`/attempts/${attemptId}`);
 export const getMyAttempts = async () => api.get('/attempts/my');
@@ -137,6 +144,16 @@ export const createExercise = async (data) => api.post('/exercises', data);
 export const createBulkExercises = async (topicId, questions) => api.post('/exercises/bulk', { topic_id: topicId, questions });
 export const updateExercise = async (id, data) => api.put(`/exercises/${id}`, data);
 export const deleteExercise = async (id) => api.delete(`/exercises/${id}`);
+
+// Sprint 4 Deliverables: Progress, Achievements, Leaderboard & Admin Quiz Monitoring
+export const getStudentProgress = async () => api.get('/progress/student');
+export const getStudentPerformanceReport = async (params) => api.get('/progress/report', { params });
+export const getMyAchievements = async () => api.get('/achievements/my');
+export const getLeaderboard = async (params) => api.get('/leaderboard', { params });
+export const getAdminQuizAttempts = async (params) => api.get('/admin/quiz-monitoring/attempts', { params });
+export const getAdminQuizMonitoringMetrics = async () => api.get('/admin/quiz-monitoring/metrics');
+export const getAdminQuizAttemptDetail = async (attemptId) => api.get(`/admin/quiz-monitoring/attempts/${attemptId}`);
+export const getAdminAnalyticsSummary = async (params) => api.get('/admin/quiz-monitoring/analytics', { params });
 
 // Helper to resolve static asset / uploaded file URLs
 export const resolveFileUrl = (url) => {

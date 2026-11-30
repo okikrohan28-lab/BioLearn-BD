@@ -13,6 +13,8 @@ import {
   Calendar,
   AlertCircle,
   ExternalLink,
+  CheckCircle,
+  BarChart3,
 } from 'lucide-react';
 import { AdminContentWorkspace } from './AdminContentWorkspace';
 
@@ -90,6 +92,20 @@ export const AdminDashboard = () => {
 
         <div className="flex items-center gap-2">
           <Link
+            to="/admin/analytics"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#134E4A] text-white hover:bg-[#0F766E] transition shadow-xs"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Analytics Dashboard</span>
+          </Link>
+          <Link
+            to="/admin/results"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0F766E] text-white hover:bg-[#134E4A] transition shadow-xs"
+          >
+            <CheckCircle className="w-3.5 h-3.5" />
+            <span>Quiz Monitoring</span>
+          </Link>
+          <Link
             to="/admin/profile"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#EAF3ED] text-[#0F766E] border border-[#B8D8CF] hover:bg-[#DCEAE3] transition shadow-2xs"
           >
@@ -106,8 +122,45 @@ export const AdminDashboard = () => {
         </div>
       )}
 
-      {/* Overview Cards: Weekly Challenges & Premium Subscribers */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Overview Cards: Analytics, Weekly Challenges, Premium Subscribers & Quiz Monitoring */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Executive Analytics Dashboard */}
+        <div
+          className="p-5 rounded-2xl border flex flex-col justify-between shadow-2xs space-y-4"
+          style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-purple-700 bg-purple-100 shrink-0">
+                <BarChart3 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-[#134E4A]">Analytics Dashboard</h3>
+                <p className="text-xs text-[#475569]">
+                  Platform telemetry &amp; score distribution
+                </p>
+              </div>
+            </div>
+
+            <span className="text-xs font-extrabold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">
+              Live KPIs
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-[#DCEAE3]">
+            <span className="text-[11px] text-[#475569]">
+              View registrations, pass rates &amp; trends
+            </span>
+            <Link
+              to="/admin/analytics"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#0F766E] hover:underline cursor-pointer"
+            >
+              <span>View Analytics</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
         {/* Weekly Challenges Overview */}
         <div
           className="p-5 rounded-2xl border flex flex-col justify-between shadow-2xs space-y-4"
@@ -119,11 +172,11 @@ export const AdminDashboard = () => {
                 <Trophy className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[#134E4A]">Weekly Challenges Overview</h3>
+                <h3 className="text-sm font-bold text-[#134E4A]">Weekly Challenges</h3>
                 <p className="text-xs text-[#475569]">
                   {loadingOverview
                     ? 'Loading...'
-                    : `${challenges.length} total scheduled • ${activeChallenges.length} currently live`}
+                    : `${challenges.length} scheduled • ${activeChallenges.length} live`}
                 </p>
               </div>
             </div>
@@ -135,13 +188,13 @@ export const AdminDashboard = () => {
 
           <div className="flex items-center justify-between pt-2 border-t border-[#DCEAE3]">
             <span className="text-[11px] text-[#475569]">
-              Schedule competitive arena model tests
+              Schedule competitive arena tests
             </span>
             <Link
               to="/admin/challenges"
               className="inline-flex items-center gap-1 text-xs font-bold text-[#0F766E] hover:underline cursor-pointer"
             >
-              <span>Manage Challenges</span>
+              <span>Manage</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -158,11 +211,11 @@ export const AdminDashboard = () => {
                 <Crown className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[#134E4A]">Premium Subscribers Overview</h3>
+                <h3 className="text-sm font-bold text-[#134E4A]">Premium Passes</h3>
                 <p className="text-xs text-[#475569]">
                   {loadingOverview
                     ? 'Loading...'
-                    : `${subscriptions.length} total orders • ${activeSubscribers.length} active pass holders`}
+                    : `${activeSubscribers.length} active of ${subscriptions.length} orders`}
                 </p>
               </div>
             </div>
@@ -174,13 +227,50 @@ export const AdminDashboard = () => {
 
           <div className="flex items-center justify-between pt-2 border-t border-[#DCEAE3]">
             <span className="text-[11px] text-[#475569]">
-              View subscriber pass lifecycles and transactions
+              Subscriber lifecycles &amp; payments
             </span>
             <Link
               to="/admin/premium"
               className="inline-flex items-center gap-1 text-xs font-bold text-[#0F766E] hover:underline cursor-pointer"
             >
-              <span>View Subscribers List</span>
+              <span>Subscribers</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Quiz Results Monitoring Overview */}
+        <div
+          className="p-5 rounded-2xl border flex flex-col justify-between shadow-2xs space-y-4"
+          style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-teal-700 bg-teal-100 shrink-0">
+                <CheckCircle className="w-5 h-5 text-[#0F766E]" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-[#134E4A]">Quiz Monitoring</h3>
+                <p className="text-xs text-[#475569]">
+                  Audit student attempts &amp; scores
+                </p>
+              </div>
+            </div>
+
+            <span className="text-xs font-extrabold text-[#0F766E] bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">
+              Live Auditing
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-[#DCEAE3]">
+            <span className="text-[11px] text-[#475569]">
+              Student choices &amp; explanations
+            </span>
+            <Link
+              to="/admin/results"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#0F766E] hover:underline cursor-pointer"
+            >
+              <span>Monitor</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

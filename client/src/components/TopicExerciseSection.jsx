@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getTopicExercises, submitTopicExercises } from '../services/contentService';
 import {
+  formatOptionLabel,
+  splitBilingualTitle,
+  toBanglaNumber,
+} from '../utils/contentLanguage';
+import {
   HelpCircle,
   CheckCircle2,
   XCircle,
@@ -15,7 +20,7 @@ import {
   Send,
 } from 'lucide-react';
 
-export const TopicExerciseSection = ({ topicId, topicTitle }) => {
+export const TopicExerciseSection = ({ topicId, topicTitle, lang = 'en' }) => {
   const { isAuthenticated } = useAuth();
   const [exercises, setExercises] = useState([]);
   const [selectedAnswers, setSelectedAnswers] = useState({});
@@ -114,18 +119,11 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
   return (
     <section className="rounded-2xl border border-[#8BBDB0] bg-[#F5F8F4] p-5 sm:p-7 space-y-6 shadow-xs">
       {/* Exercise Section Header */}
-      <div className="border-b border-[#DCEAE3] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="border-b border-[#DCEAE3] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCEAE3] text-[#0F766E] mb-1.5">
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Practice Exercises</span>
-          </div>
           <h3 className="text-xl font-extrabold text-[#134E4A] font-['Poppins']">
-            Test Yourself With Exercises
+            {lang === 'bn' ? 'অনুশীলনী প্রশ্নাবলী' : 'Topic Exercises'}
           </h3>
-          <p className="text-xs text-[#475569] mt-0.5">
-            Reinforce key biological concepts from this topic with instant feedback.
-          </p>
         </div>
 
         {submissionResult && (
@@ -141,6 +139,41 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
         )}
       </div>
 
+      {/* If user is not authenticated, require login for exercises */}
+      {!isAuthenticated ? (
+        <div className="p-8 rounded-2xl border border-[#B8D8CF] bg-white text-center space-y-4 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-[#0F766E]/10 text-[#0F766E] flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5 max-w-md mx-auto">
+            <h4 className="text-base font-bold text-[#134E4A] font-['Poppins']">
+              {lang === 'bn' ? 'অনুশীলনীতে অংশ নিতে লগ ইন করুন' : 'Log In Required to Access Exercises'}
+            </h4>
+            <p className="text-xs text-[#475569] leading-relaxed">
+              {lang === 'bn'
+                ? 'অনুশীলনী প্রশ্নসমূহের উত্তর দিতে, তাৎক্ষণিক ব্যাখ্যা পেতে এবং আপনার পারফরম্যান্স ট্র্যাক করতে লগ ইন করুন।'
+                : 'All practice exercises require an account. Log in or sign up to practice questions, receive instant scoring, and test your exam readiness.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Link
+              to="/login"
+              state={{ from: { pathname: window.location.pathname } }}
+              className="px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#134E4A] transition shadow-xs cursor-pointer"
+            >
+              {lang === 'bn' ? 'লগ ইন' : 'Log In'}
+            </Link>
+            <Link
+              to="/register"
+              state={{ from: { pathname: window.location.pathname } }}
+              className="px-6 py-2.5 rounded-xl text-xs font-bold text-[#0F766E] bg-white border border-[#0F766E] hover:bg-[#EAF3ED] transition shadow-xs cursor-pointer"
+            >
+              {lang === 'bn' ? 'সাইন আপ' : 'Sign Up'}
+            </Link>
+          </div>
+        </div>
+      ) : (
+      <>
       {/* Submission Score Banner */}
       {submissionResult && (
         <div
@@ -214,10 +247,12 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2">
                   <span className="w-6 h-6 rounded-md bg-[#0F766E]/10 text-[#0F766E] text-xs font-bold flex items-center justify-center shrink-0">
-                    {idx + 1}
+                    {lang === 'bn' ? toBanglaNumber(idx + 1) : idx + 1}
                   </span>
                   <h4 className="text-sm font-semibold text-[#134E4A] leading-snug">
-                    {q.question_text}
+                    {lang === 'bn'
+                      ? splitBilingualTitle(q.question_text, 'bn')
+                      : splitBilingualTitle(q.question_text, 'en')}
                   </h4>
                 </div>
 
@@ -226,12 +261,12 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
                     {qResult?.is_correct ? (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Correct
+                        {lang === 'bn' ? 'সঠিক' : 'Correct'}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">
                         <XCircle className="w-3.5 h-3.5" />
-                        Incorrect
+                        {lang === 'bn' ? 'ভুল' : 'Incorrect'}
                       </span>
                     )}
                   </span>
@@ -278,9 +313,13 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
                             : 'bg-white text-slate-600 border-[#B8D8CF]'
                         }`}
                       >
-                        {opt.option_label}
+                        {formatOptionLabel(opt.option_label, lang)}
                       </span>
-                      <span className="flex-1">{opt.option_text}</span>
+                      <span className="flex-1">
+                        {lang === 'bn'
+                          ? splitBilingualTitle(opt.option_text, 'bn')
+                          : splitBilingualTitle(opt.option_text, 'en')}
+                      </span>
                     </button>
                   );
                 })}
@@ -289,8 +328,12 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
               {/* Explanation Box After Submission */}
               {isSubmitted && qResult?.explanation && (
                 <div className="mt-3.5 p-3 rounded-xl bg-white border border-[#B8D8CF] text-xs text-[#475569] leading-relaxed">
-                  <span className="font-bold text-[#0F766E]">Explanation: </span>
-                  {qResult.explanation}
+                  <span className="font-bold text-[#0F766E]">
+                    {lang === 'bn' ? 'ব্যাখ্যা: ' : 'Explanation: '}
+                  </span>
+                  {lang === 'bn'
+                    ? splitBilingualTitle(qResult.explanation, 'bn')
+                    : splitBilingualTitle(qResult.explanation, 'en')}
                 </div>
               )}
             </div>
@@ -302,7 +345,9 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
           <div className="space-y-4 pt-2">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
               <span className="text-xs text-[#475569]">
-                Answered {answeredCount} of {exercises.length} exercises
+                {lang === 'bn'
+                  ? `${toBanglaNumber(exercises.length)} টির মধ্যে ${toBanglaNumber(answeredCount)} টি উত্তর দেওয়া হয়েছে`
+                  : `Answered ${answeredCount} of ${exercises.length} exercises`}
               </span>
               <button
                 type="button"
@@ -311,7 +356,15 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#134E4A] transition shadow-md disabled:opacity-50 cursor-pointer"
               >
                 {!isAuthenticated ? <Lock className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
-                <span>{submitting ? 'Evaluating...' : 'Check Answer'}</span>
+                <span>
+                  {submitting
+                    ? lang === 'bn'
+                      ? 'মূল্যায়ন করা হচ্ছে...'
+                      : 'Evaluating...'
+                    : lang === 'bn'
+                    ? 'উত্তর যাচাই করুন'
+                    : 'Check Answer'}
+                </span>
               </button>
             </div>
 
@@ -344,7 +397,7 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
                     state={{ from: { pathname: window.location.pathname } }}
                     className="px-5 py-2.5 rounded-xl text-xs font-bold text-[#0F766E] bg-white border border-[#0F766E] hover:bg-[#EAF3ED] transition shadow-xs cursor-pointer"
                   >
-                    Create Free Account
+                    Sign Up
                   </Link>
                 </div>
               </div>
@@ -352,6 +405,8 @@ export const TopicExerciseSection = ({ topicId, topicTitle }) => {
           </div>
         )}
       </form>
+      </>
+      )}
     </section>
   );
 };

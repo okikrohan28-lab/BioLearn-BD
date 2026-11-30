@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getQuizzes, getMyQuizAttempt } from '../services/contentService';
+import { toBanglaNumber, splitBilingualTitle } from '../utils/contentLanguage';
 import {
   ClipboardList,
   Clock,
@@ -13,7 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-export const TopicQuizSection = ({ topicId, topicTitle }) => {
+export const TopicQuizSection = ({ topicId, topicTitle, lang = 'en' }) => {
   const { isAuthenticated } = useAuth();
   const [quizzes, setQuizzes] = useState([]);
   const [previousAttempts, setPreviousAttempts] = useState({});
@@ -79,17 +80,10 @@ export const TopicQuizSection = ({ topicId, topicTitle }) => {
 
   return (
     <section className="rounded-2xl border border-[#8BBDB0] bg-gradient-to-br from-[#F5F8F4] to-[#EAF3ED] p-5 sm:p-7 space-y-5 shadow-xs">
-      <div className="border-b border-[#DCEAE3] pb-4">
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0F766E]/10 text-[#0F766E] mb-1.5">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Formal Evaluation</span>
-        </div>
+      <div className="border-b border-[#DCEAE3] pb-3">
         <h3 className="text-xl font-extrabold text-[#134E4A] font-['Poppins']">
-          Test Your Knowledge
+          {lang === 'bn' ? 'মূল্যায়ন কুইজ' : 'Topic Quiz'}
         </h3>
-        <p className="text-xs text-[#475569] mt-0.5">
-          Take the formal topic quiz to earn accuracy points and test your exam readiness.
-        </p>
       </div>
 
       <div className="space-y-3.5">
@@ -104,25 +98,38 @@ export const TopicQuizSection = ({ topicId, topicTitle }) => {
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-[#0F766E]" />
-                  <h4 className="text-sm font-bold text-[#134E4A]">{(quiz.title || 'Topic Quiz').replace(/Mastery Quiz/gi, 'Topic Quiz')}</h4>
+                  <h4 className="text-sm font-bold text-[#134E4A]">
+                    {lang === 'bn'
+                      ? splitBilingualTitle(quiz.title || 'টপিক কুইজ', 'bn')
+                      : (quiz.title || 'Topic Quiz').replace(/Mastery Quiz/gi, 'Topic Quiz')}
+                  </h4>
                 </div>
                 {quiz.description && (
-                  <p className="text-xs text-[#475569] line-clamp-2">{quiz.description}</p>
+                  <p className="text-xs text-[#475569] line-clamp-2">
+                    {lang === 'bn'
+                      ? splitBilingualTitle(quiz.description, 'bn')
+                      : splitBilingualTitle(quiz.description, 'en')}
+                  </p>
                 )}
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[#475569]">
                   {quiz.time_limit_minutes && (
                     <span className="flex items-center gap-1 bg-[#EAF3ED] px-2 py-0.5 rounded-md font-medium text-[#0F766E]">
                       <Clock className="w-3.5 h-3.5" />
-                      {quiz.time_limit_minutes} Mins
+                      {lang === 'bn'
+                        ? `${toBanglaNumber(quiz.time_limit_minutes)} মিনিট`
+                        : `${quiz.time_limit_minutes} Mins`}
                     </span>
                   )}
                   <span className="bg-[#EAF3ED] px-2 py-0.5 rounded-md font-medium text-[#0F766E]">
-                    {quiz.total_marks} Marks
+                    {lang === 'bn'
+                      ? `${toBanglaNumber(quiz.total_marks)} নম্বর`
+                      : `${quiz.total_marks} Marks`}
                   </span>
                   {pastAttempt && pastAttempt.status === 'submitted' && (
                     <span className="flex items-center gap-1 text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Score: {pastAttempt.obtained_marks ?? 0} / {pastAttempt.total_marks ?? quiz.total_marks ?? 0} ({pastAttempt.score !== undefined ? pastAttempt.score : Math.round(((pastAttempt.obtained_marks || 0) / (pastAttempt.total_marks || 1)) * 100)}%)
+                      {lang === 'bn' ? 'স্কোর: ' : 'Score: '}
+                      {pastAttempt.obtained_marks ?? 0} / {pastAttempt.total_marks ?? quiz.total_marks ?? 0}
                     </span>
                   )}
                 </div>
@@ -135,7 +142,7 @@ export const TopicQuizSection = ({ topicId, topicTitle }) => {
                       to={`/quiz/${quiz._id}/result/${pastAttempt._id}`}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-[#EAF3ED] transition cursor-pointer"
                     >
-                      <span>Review Result</span>
+                      <span>{lang === 'bn' ? 'ফলাফল দেখুন' : 'Review Result'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   ) : pastAttempt && pastAttempt.status === 'in_progress' ? (
@@ -144,7 +151,7 @@ export const TopicQuizSection = ({ topicId, topicTitle }) => {
                       className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#134E4A] transition shadow-md cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>Resume Topic Quiz</span>
+                      <span>{lang === 'bn' ? 'কুইজ পুনরায় শুরু করুন' : 'Resume Topic Quiz'}</span>
                     </Link>
                   ) : (
                     <Link
@@ -152,7 +159,7 @@ export const TopicQuizSection = ({ topicId, topicTitle }) => {
                       className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#134E4A] transition shadow-md cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>Take Topic Quiz</span>
+                      <span>{lang === 'bn' ? 'কুইজে অংশ নিন' : 'Take Topic Quiz'}</span>
                     </Link>
                   )
                 ) : (
@@ -162,7 +169,7 @@ export const TopicQuizSection = ({ topicId, topicTitle }) => {
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#14B8A6] hover:bg-[#0F766E] transition shadow-xs cursor-pointer"
                   >
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Login to Take Quiz</span>
+                    <span>{lang === 'bn' ? 'কুইজে অংশ নিতে লগ ইন করুন' : 'Login to Take Quiz'}</span>
                   </Link>
                 )}
               </div>

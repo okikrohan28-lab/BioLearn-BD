@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Play, Video as VideoIcon, ExternalLink, X } from 'lucide-react';
 import { resolveFileUrl } from '../services/contentService';
 
-export const TopicVideoSection = ({ topic, videoResources = [] }) => {
+export const TopicVideoSection = ({ topic, videoResources = [], lang = 'en' }) => {
   const [isPlaying, setIsPlaying] = useState(false);
 
   // Extract from topic fields first, or fallback to first video resource
@@ -35,10 +35,6 @@ export const TopicVideoSection = ({ topic, videoResources = [] }) => {
     <section className="rounded-2xl border border-[#8BBDB0] bg-[#F5F8F4] p-5 sm:p-7 space-y-4 shadow-xs">
       <div className="border-b border-[#DCEAE3] pb-3 flex items-center justify-between">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCEAE3] text-[#0F766E] mb-1">
-            <VideoIcon className="w-3.5 h-3.5" />
-            <span>Interactive Video Tutorial</span>
-          </div>
           <h3 className="text-xl font-extrabold text-[#134E4A] font-['Poppins']">
             {videoTitle}
           </h3>

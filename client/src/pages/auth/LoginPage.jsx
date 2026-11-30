@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { LogIn, AlertCircle } from 'lucide-react';
+import { LogIn, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 export const LoginPage = () => {
   const { loginStudent } = useAuth();
@@ -15,6 +15,7 @@ export const LoginPage = () => {
     password: '',
   });
 
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -82,15 +83,26 @@ export const LoginPage = () => {
           <label className="block text-xs font-semibold text-[#475569] mb-1">
             Password
           </label>
-          <input
-            type="password"
-            name="password"
-            value={formData.password}
-            onChange={handleChange}
-            required
-            placeholder="Your password"
-            className="w-full px-3.5 py-2 text-sm rounded-lg bg-white border border-[#B8D8CF] focus:border-[#0F766E] focus:outline-none text-[#1E293B] transition"
-          />
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              value={formData.password}
+              onChange={handleChange}
+              required
+              placeholder="Your password"
+              className="w-full px-3.5 pr-10 py-2 text-sm rounded-lg bg-white border border-[#B8D8CF] focus:border-[#0F766E] focus:outline-none text-[#1E293B] transition"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#475569] hover:text-[#0F766E] transition cursor-pointer p-1 focus:outline-none"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              title={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
 
         <button
@@ -106,7 +118,7 @@ export const LoginPage = () => {
         <div>
           Don&apos;t have an account?{' '}
           <Link to="/register" className="text-[#0F766E] hover:underline font-medium">
-            Register here
+            Sign Up here
           </Link>
         </div>
         <div>

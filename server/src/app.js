@@ -18,6 +18,10 @@ const subscriptionRoutes = require('./routes/subscription.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const attemptRoutes = require('./routes/attempt.routes');
 const exerciseRoutes = require('./routes/exercise.routes');
+const progressRoutes = require('./routes/progress.routes');
+const achievementRoutes = require('./routes/achievement.routes');
+const leaderboardRoutes = require('./routes/leaderboard.routes');
+const adminMonitoringRoutes = require('./routes/adminMonitoring.routes');
 
 const notFoundHandler = require('./middleware/notFoundHandler');
 const errorHandler = require('./middleware/errorHandler');
@@ -88,6 +92,11 @@ app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/attempts', attemptRoutes);
 app.use('/api/exercises', exerciseRoutes);
+app.use('/api/progress', progressRoutes);
+app.use('/api/achievements', achievementRoutes);
+app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/admin/quiz-monitoring', adminMonitoringRoutes);
+app.use('/api/admin/analytics', adminMonitoringRoutes);
 
 // Route Aliases (in case client baseURL is missing the /api prefix)
 app.use('/health', healthRoutes);
@@ -104,6 +113,11 @@ app.use('/subscriptions', subscriptionRoutes);
 app.use('/payments', paymentRoutes);
 app.use('/attempts', attemptRoutes);
 app.use('/exercises', exerciseRoutes);
+app.use('/progress', progressRoutes);
+app.use('/achievements', achievementRoutes);
+app.use('/leaderboard', leaderboardRoutes);
+app.use('/admin/quiz-monitoring', adminMonitoringRoutes);
+app.use('/admin/analytics', adminMonitoringRoutes);
 
 // Root path informational endpoint
 app.get('/', (req, res) => {

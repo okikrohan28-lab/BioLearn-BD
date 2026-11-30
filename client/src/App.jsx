@@ -20,6 +20,10 @@ import { PremiumPage } from './pages/student/PremiumPage';
 import { PaymentPage } from './pages/student/PaymentPage';
 import { PaymentSuccessPage } from './pages/student/PaymentSuccessPage';
 import { WeeklyChallengePage } from './pages/student/WeeklyChallengePage';
+import { ProgressPage } from './pages/student/ProgressPage';
+import { AchievementsPage } from './pages/student/AchievementsPage';
+import { LeaderboardPage } from './pages/student/LeaderboardPage';
+import { PerformanceReportPage } from './pages/student/PerformanceReportPage';
 
 // Admin Pages
 import { AdminDashboard } from './pages/admin/AdminDashboard';
@@ -31,6 +35,8 @@ import { ManageQuizzesPage } from './pages/admin/ManageQuizzesPage';
 import { ManageChallengesPage } from './pages/admin/ManageChallengesPage';
 import { ManageSubscriptionsPage } from './pages/admin/ManageSubscriptionsPage';
 import { AdminProfilePage } from './pages/admin/AdminProfilePage';
+import { AdminQuizMonitoringPage } from './pages/admin/AdminQuizMonitoringPage';
+import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage';
 
 const currentYear = new Date().getFullYear();
 
@@ -115,6 +121,46 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/progress"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <ProgressPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/performance-report"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <PerformanceReportPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/report"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <PerformanceReportPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/achievements"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <AchievementsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/leaderboard"
+                element={
+                  <ProtectedRoute allowedRoles={['student']}>
+                    <LeaderboardPage />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Protected Administrator Routes */}
               <Route
@@ -194,6 +240,30 @@ function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
                     <ManageSubscriptionsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/results"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminQuizMonitoringPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/quiz-monitoring"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminQuizMonitoringPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/analytics"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminAnalyticsPage />
                   </ProtectedRoute>
                 }
               />

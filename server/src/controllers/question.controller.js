@@ -1,5 +1,6 @@
 const Question = require('../models/Question');
 const Quiz = require('../models/Quiz');
+const aiQuizService = require('../services/aiQuizGenerator.service');
 
 const getQuestions = async (req, res, next) => {
   try {
@@ -185,4 +186,123 @@ const createBulkQuestions = async (req, res, next) => {
   }
 };
 
-module.exports = { getQuestions, createQuestion, updateQuestion, deleteQuestion, createBulkQuestions };
+/**
+ * Sprint 4 Deliverable 3.5: Generate Quiz Questions with AI
+ */
+const generateAiQuestions = async (req, res, next) => {
+  try {
+    const { quiz_id, topic_name, curriculum_focus, difficulty, count, custom_prompt } = req.body;
+    if (!quiz_id) {
+      return res.status(400).json({ success: false, message: 'quiz_id is required' });
+    }
+
+    const drafts = await aiQuizService.generateDraftQuestions({
+      quiz_id,
+      topic_name,
+      curriculum_focus,
+      difficulty,
+      count,
+      custom_prompt,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Generated ${drafts.length} draft question(s) successfully`,
+      data: drafts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Sprint 4 Deliverable 3.5: Save Draft Questions to Database
+ */
+const saveDraftQuestions = async (req, res, next) => {
+  try {
+    const { quiz_id, drafts } = req.body;
+    if (!quiz_id || !Array.isArray(drafts) || drafts.length === 0) {
+      return res.status(400).json({ success: false, message: 'quiz_id and drafts array are required' });
+    }
+
+    const saved = await aiQuizService.saveDraftQuestions(quiz_id, drafts);
+    res.status(201).json({
+      success: true,
+      message: `Saved ${saved.length} draft question(s) awaiting admin review`,
+      data: saved,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Sprint 4 Deliverable 3.6: Get Draft Questions for Review
+ */
+const getDraftQuestions = async (req, res, next) => {
+  try {
+    const { quizId } = req.query;
+    if (!quizId) {
+      return res.status(400).json({ success: false, message: 'quizId is required' });
+    }
+
+    const drafts = await aiQuizService.getDraftQuestionsForQuiz(quizId);
+    res.status(200).json({
+      success: true,
+      count: drafts.length,
+      data: drafts,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Sprint 4 Deliverable 3.6: Review, Modify, and Approve a Draft Question
+ */
+const approveQuestion = async (req, res, next) => {
+  try {
+    const question = await aiQuizService.approveQuestion(req.params.id, req.body);
+    res.status(200).json({
+      success: true,
+      message: 'Question approved and published successfully',
+      data: question,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Sprint 4 Deliverable 3.6: Bulk Approve Draft Questions
+ */
+const bulkApproveDraftQuestions = async (req, res, next) => {
+  try {
+    const { quiz_id, question_ids } = req.body;
+    if (!quiz_id) {
+      return res.status(400).json({ success: false, message: 'quiz_id is required' });
+    }
+
+    const result = await aiQuizService.bulkApproveDrafts(quiz_id, question_ids);
+    res.status(200).json({
+      success: true,
+      message: `Approved and published ${result.approvedCount} question(s) successfully`,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  getQuestions,
+  createQuestion,
+  updateQuestion,
+  deleteQuestion,
+  createBulkQuestions,
+  generateAiQuestions,
+  saveDraftQuestions,
+  getDraftQuestions,
+  approveQuestion,
+  bulkApproveDraftQuestions,
+};

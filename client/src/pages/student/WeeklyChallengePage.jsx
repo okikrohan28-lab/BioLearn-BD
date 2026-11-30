@@ -3,6 +3,12 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getChallenges, getMySubscription, getMyAttempts } from '../../services/contentService';
 import {
+  getContentLanguage,
+  setContentLanguage,
+  splitBilingualTitle,
+  toBanglaNumber,
+} from '../../utils/contentLanguage';
+import {
   Trophy,
   Calendar,
   Clock,
@@ -18,11 +24,17 @@ import {
 export const WeeklyChallengePage = () => {
   const { isAuthenticated, user, isAdmin } = useAuth();
   const navigate = useNavigate();
+  const [contentLang, setContentLang] = useState(getContentLanguage());
   const [challenges, setChallenges] = useState([]);
   const [subscription, setSubscription] = useState(null);
   const [myAttempts, setMyAttempts] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const handleLangToggle = (lang) => {
+    setContentLang(lang);
+    setContentLanguage(lang);
+  };
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -78,23 +90,53 @@ export const WeeklyChallengePage = () => {
       <div className="relative z-10 max-w-5xl mx-auto px-4 space-y-8">
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto space-y-3">
-          <div
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold"
-            style={{ backgroundColor: '#DCEAE3', color: '#0F766E' }}
-          >
-            <Trophy className="w-4 h-4 text-[#0F766E]" />
-            <span>Weekly Competitive Arena</span>
+          <div className="flex items-center justify-center gap-3">
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold"
+              style={{ backgroundColor: '#DCEAE3', color: '#0F766E' }}
+            >
+              <Trophy className="w-4 h-4 text-[#0F766E]" />
+              <span>{contentLang === 'bn' ? 'সাপ্তাহিক মডেল টেস্ট প্রতিযোগিতা' : 'Weekly Competitive Arena'}</span>
+            </div>
+
+            {/* Language Toggle for Challenge Content */}
+            <div className="inline-flex items-center gap-1 bg-[#DCEAE3] p-1 rounded-xl border border-[#B8D8CF]">
+              <button
+                type="button"
+                onClick={() => handleLangToggle('en')}
+                className={`px-2.5 py-0.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+                  contentLang === 'en'
+                    ? 'bg-[#0F766E] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#0F766E]'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => handleLangToggle('bn')}
+                className={`px-2.5 py-0.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+                  contentLang === 'bn'
+                    ? 'bg-[#0F766E] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#0F766E]'
+                }`}
+              >
+                বাংলা
+              </button>
+            </div>
           </div>
 
           <h1
             className="text-3xl sm:text-4xl font-extrabold tracking-tight"
             style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}
           >
-            Biology Weekly Challenges
+            {contentLang === 'bn' ? 'জীববিজ্ঞান সাপ্তাহিক চ্যালেঞ্জ' : 'Biology Weekly Challenges'}
           </h1>
 
           <p className="text-xs sm:text-sm leading-relaxed" style={{ color: '#475569' }}>
-            Timed competitive model tests curated by educators. Test your Botany and Zoology mastery against official benchmarks.
+            {contentLang === 'bn'
+              ? 'শিক্ষকদের দ্বারা প্রণীত সময়সীমাবদ্ধ প্রতিযোগিতামূলক মডেল টেস্ট। জাতীয় বেঞ্চমার্কে আপনার উদ্ভিদবিজ্ঞান ও প্রাণিবিজ্ঞানের দক্ষতা যাচাই করুন।'
+              : 'Timed competitive model tests curated by educators. Test your Botany and Zoology mastery against official benchmarks.'}
           </p>
         </div>
 
@@ -126,7 +168,7 @@ export const WeeklyChallengePage = () => {
                 to="/register"
                 className="px-5 py-2.5 rounded-xl font-bold text-xs bg-white border border-[#0F766E] text-[#0F766E] transition hover:bg-[#EAF3ED]"
               >
-                Create Free Account
+                Sign Up
               </Link>
               <Link
                 to="/premium"
@@ -271,7 +313,9 @@ export const WeeklyChallengePage = () => {
 
                       {quiz.total_marks ? (
                         <span className="text-xs font-semibold text-[#0F766E]">
-                          {quiz.total_marks} Marks
+                          {contentLang === 'bn'
+                            ? `${toBanglaNumber(quiz.total_marks)} নম্বর`
+                            : `${quiz.total_marks} Marks`}
                         </span>
                       ) : null}
                     </div>
@@ -282,11 +326,15 @@ export const WeeklyChallengePage = () => {
                         className="text-lg font-bold"
                         style={{ color: '#134E4A', fontFamily: 'Poppins, sans-serif' }}
                       >
-                        {ch.title}
+                        {contentLang === 'bn'
+                          ? splitBilingualTitle(ch.title, 'bn')
+                          : splitBilingualTitle(ch.title, 'en')}
                       </h3>
                       {ch.description && (
                         <p className="text-xs mt-1.5 leading-relaxed line-clamp-3" style={{ color: '#475569' }}>
-                          {ch.description}
+                          {contentLang === 'bn'
+                            ? splitBilingualTitle(ch.description, 'bn')
+                            : splitBilingualTitle(ch.description, 'en')}
                         </p>
                       )}
                     </div>
@@ -349,13 +397,13 @@ export const WeeklyChallengePage = () => {
                       >
                         Opens Soon
                       </button>
-                    ) : ch.is_premium_only && !isPremiumActive ? (
+                    ) : !isPremiumActive ? (
                       <Link
                         to="/premium"
                         className="w-full py-2.5 rounded-xl text-xs font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 transition flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <Lock className="w-3.5 h-3.5" />
-                        <span>Unlock with Premium</span>
+                        <span>{contentLang === 'bn' ? 'প্রিমিয়ামে আনলক করুন' : 'Unlock with Premium'}</span>
                       </Link>
                     ) : (
                       <button
@@ -370,7 +418,7 @@ export const WeeklyChallengePage = () => {
                         style={{ backgroundColor: '#0F766E' }}
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Start Challenge Quiz</span>
+                        <span>{contentLang === 'bn' ? 'চ্যালেঞ্জ শুরু করুন' : 'Start Challenge Quiz'}</span>
                       </button>
                     )}
                   </div>
