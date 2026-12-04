@@ -289,7 +289,7 @@ function Footer() {
     <footer className="border-t border-[#B8D8CF] bg-white/70 py-6 mt-12 text-center text-xs text-[#475569]">
       <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="font-medium text-[#0F766E]">
-          BioLearn BD &copy; {currentYear} &bull; MERN Biology Learning Platform
+          BioLearn BD &copy; {currentYear} &bull; Biology Learning Platform
         </div>
         {!isAdminRoute && (
           <div className="flex items-center gap-4 text-[11px] text-[#475569]">

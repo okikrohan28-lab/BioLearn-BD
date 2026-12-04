@@ -6,6 +6,7 @@ import {
   getChapters,
   getTopics,
   getTopicById,
+  getSubtopics,
   getResources,
   resolveFileUrl,
 } from '../../services/contentService';
@@ -61,6 +62,7 @@ export const LearnPage = () => {
   const [chapters, setChapters] = useState([]);
   const [selectedChapter, setSelectedChapter] = useState(null);
   const [topics, setTopics] = useState([]);
+  const [subtopicsByTopicId, setSubtopicsByTopicId] = useState({});
   const [selectedTopic, setSelectedTopic] = useState(null);
   const [topicDetail, setTopicDetail] = useState(null);
   const [topicResources, setTopicResources] = useState([]);
@@ -219,6 +221,20 @@ export const LearnPage = () => {
         if (!isMounted) return;
         setTopics(tList);
 
+        // Fetch DB subtopics for all topics in this chapter
+        const subMap = {};
+        await Promise.all(
+          tList.map(async (tp) => {
+            try {
+              const sRes = await getSubtopics(tp._id);
+              subMap[tp._id] = (sRes.data || []).filter((s) => s.status === 'published');
+            } catch {
+              subMap[tp._id] = [];
+            }
+          })
+        );
+        if (isMounted) setSubtopicsByTopicId(subMap);
+
         let targetTopic = null;
         if (paramTopicId) {
           targetTopic = tList.find((t) => t._id === paramTopicId);
@@ -299,9 +315,21 @@ export const LearnPage = () => {
     ? getTopicContentTranslation(selectedTopic.title, contentLang)
     : null;
 
-  // Determine subtopics for a topic (from translation dictionary or content block subheadings)
+  // Determine subtopics for a topic (real DB subtopics first, then translation dictionary or content block subheadings)
   const getSubtopicsForTopic = (t) => {
     if (!t) return [];
+    const dbSubs = subtopicsByTopicId[t._id];
+    if (Array.isArray(dbSubs) && dbSubs.length > 0) {
+      return dbSubs.map((s) => ({
+        id: s._id,
+        _id: s._id,
+        subtopic_no: s.subtopic_no,
+        title: s.title,
+        description: s.description,
+        content_blocks: s.content_blocks,
+        isDbSubtopic: true,
+      }));
+    }
     const tTrans = getTopicContentTranslation(t.title, contentLang);
     if (tTrans?.subtopics && tTrans.subtopics.length > 0) {
       return tTrans.subtopics;
@@ -530,10 +558,12 @@ export const LearnPage = () => {
               {expandedChapterExercises && (
                 <div className="pl-6 pr-2 py-1 space-y-1 bg-[#F5F8F4] rounded-lg mt-1">
                   <button
-                    onClick={() => handleScrollToExercises('mcq')}
+                    onClick={() => {
+                      if (selectedChapter?._id) navigate(`/chapter/${selectedChapter._id}`);
+                    }}
                     className="w-full text-left py-1 px-2 rounded text-[11px] font-medium text-slate-700 hover:text-[#0F766E] hover:bg-white transition flex items-center justify-between cursor-pointer"
                   >
-                    <span>{contentLang === 'bn' ? 'অধ্যায় MCQ টেস্ট' : 'Chapter MCQs'}</span>
+                    <span>{contentLang === 'bn' ? 'অধ্যায় MCQ টেস্ট' : 'Chapter Quizzes & MCQs'}</span>
                     <span className="text-[10px] text-slate-400">Quiz</span>
                   </button>
                   <button
@@ -1106,41 +1136,78 @@ export const LearnPage = () => {
                 )}
               </div>
 
-              {/* 3. SUBTOPICS SECTION (IF AVAILABLE) */}
-              {topicTranslation?.subtopics && topicTranslation.subtopics.length > 0 && (
-                <div className="space-y-4">
-                  <h3 className="text-lg font-bold text-[#134E4A] font-['Poppins']">
-                    {contentLang === 'bn' ? 'সাব-টপিকসমূহ' : 'Detailed Subtopics'}
-                  </h3>
-                  <div className="grid grid-cols-1 gap-4">
-                    {topicTranslation.subtopics.map((sub) => (
-                      <div
-                        id={`subtopic-section-${sub.id}`}
-                        key={sub.id}
-                        className="p-5 rounded-2xl border border-[#B8D8CF] bg-white space-y-3 shadow-xs"
-                      >
-                        <h4 className="text-base font-bold text-[#0F766E]">{sub.title}</h4>
-                        <p className="text-xs text-[#475569] leading-relaxed">{sub.description}</p>
+              {/* 3. SUBTOPICS SECTION (DB SUBTOPICS FIRST, FALLBACK TO TRANSLATIONS) */}
+              {(() => {
+                const dbSubs = selectedTopic ? subtopicsByTopicId[selectedTopic._id] : [];
+                const displaySubs =
+                  Array.isArray(dbSubs) && dbSubs.length > 0
+                    ? dbSubs.map((s) => ({ ...s, id: s._id, isDbSubtopic: true }))
+                    : topicTranslation?.subtopics || [];
 
-                        {/* Subtopic Q&A Preview */}
-                        {sub.shortQuestions && sub.shortQuestions.length > 0 && (
-                          <div className="bg-[#F5F8F4] p-3 rounded-xl border border-[#DCEAE3] space-y-2 mt-2">
-                            <span className="text-[10px] font-bold uppercase text-[#0F766E] tracking-wider">
-                              {contentLang === 'bn' ? 'নমুনা প্রশ্নোত্তর' : 'Key Q&A'}
-                            </span>
-                            {sub.shortQuestions.map((qa, qIdx) => (
-                              <div key={qIdx} className="text-xs space-y-1">
-                                <p className="font-semibold text-[#134E4A]">প্রশ্ন: {qa.q}</p>
-                                <p className="text-[#475569]">উত্তর: {qa.a}</p>
-                              </div>
-                            ))}
+                if (!displaySubs || displaySubs.length === 0) return null;
+
+                return (
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-bold text-[#134E4A] font-['Poppins']">
+                      {contentLang === 'bn' ? 'সাব-টপিকসমূহ' : 'Detailed Subtopics'}
+                    </h3>
+                    <div className="grid grid-cols-1 gap-4">
+                      {displaySubs.map((sub, idx) => (
+                        <div
+                          id={`subtopic-section-${sub.id}`}
+                          key={sub.id}
+                          className="p-5 rounded-2xl border border-[#B8D8CF] bg-white space-y-4 shadow-xs"
+                        >
+                          <div>
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-[#0F766E] mb-0.5">
+                              Subtopic {sub.subtopic_no || idx + 1}
+                            </div>
+                            <h4 className="text-base font-bold text-[#0F766E]">{sub.title}</h4>
+                            {sub.description && (
+                              <p className="text-xs text-[#475569] leading-relaxed mt-1">{sub.description}</p>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    ))}
+
+                          {/* Subtopic Q&A Preview (for legacy translation subtopics) */}
+                          {sub.shortQuestions && sub.shortQuestions.length > 0 && (
+                            <div className="bg-[#F5F8F4] p-3 rounded-xl border border-[#DCEAE3] space-y-2 mt-2">
+                              <span className="text-[10px] font-bold uppercase text-[#0F766E] tracking-wider">
+                                {contentLang === 'bn' ? 'নমুনা প্রশ্নোত্তর' : 'Key Q&A'}
+                              </span>
+                              {sub.shortQuestions.map((qa, qIdx) => (
+                                <div key={qIdx} className="text-xs space-y-1">
+                                  <p className="font-semibold text-[#134E4A]">প্রশ্ন: {qa.q}</p>
+                                  <p className="text-[#475569]">উত্তর: {qa.a}</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Scoped Subtopic Practice MCQs & Subtopic Quiz */}
+                          {sub.isDbSubtopic && selectedTopic?._id && (
+                            <div className="space-y-4 pt-2 border-t border-[#DCEAE3]">
+                              <TopicExerciseSection
+                                topicId={selectedTopic._id}
+                                topicTitle={selectedTopic.title}
+                                subtopicId={sub._id}
+                                subtopicTitle={sub.title}
+                                lang={contentLang}
+                              />
+                              <TopicQuizSection
+                                topicId={selectedTopic._id}
+                                topicTitle={selectedTopic.title}
+                                subtopicId={sub._id}
+                                subtopicTitle={sub.title}
+                                lang={contentLang}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* 4. EXERCISE SECTION (MCQS & SHORT QUESTIONS, REQUIRES LOGIN) */}
               <div ref={exerciseSectionRef}>

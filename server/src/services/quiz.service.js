@@ -2,12 +2,86 @@ const Quiz = require('../models/Quiz');
 const Question = require('../models/Question');
 const QuizAttempt = require('../models/QuizAttempt');
 const WeeklyChallenge = require('../models/WeeklyChallenge');
+const Topic = require('../models/Topic');
+const Subtopic = require('../models/Subtopic');
 const { checkActiveSubscription } = require('./subscription.service');
+
+/**
+ * Resolve all quiz IDs whose questions contribute to a given quiz:
+ * - subtopic quiz: only its own questions
+ * - topic quiz: its own questions + all published subtopic quizzes under its topic
+ * - chapter quiz: its own questions + all published topic & subtopic quizzes under its chapter
+ */
+const getEffectiveQuizIds = async (quiz) => {
+  const quizIds = [quiz._id];
+
+  if (quiz.quiz_type === 'topic' && quiz.topic_id) {
+    const subtopics = await Subtopic.find({ topic_id: quiz.topic_id }).select('_id').lean();
+    if (subtopics.length > 0) {
+      const subtopicIds = subtopics.map((s) => s._id);
+      const subQuizzes = await Quiz.find({
+        quiz_type: 'subtopic',
+        subtopic_id: { $in: subtopicIds },
+        status: 'published',
+      })
+        .select('_id')
+        .lean();
+      subQuizzes.forEach((sq) => quizIds.push(sq._id));
+    }
+  } else if (quiz.quiz_type === 'chapter' && quiz.chapter_id) {
+    const topics = await Topic.find({ chapter_id: quiz.chapter_id }).select('_id').lean();
+    if (topics.length > 0) {
+      const topicIds = topics.map((t) => t._id);
+      const subtopics = await Subtopic.find({ topic_id: { $in: topicIds } }).select('_id').lean();
+      const subtopicIds = subtopics.map((s) => s._id);
+
+      const [topicQuizzes, subQuizzes] = await Promise.all([
+        Quiz.find({
+          quiz_type: 'topic',
+          topic_id: { $in: topicIds },
+          status: 'published',
+        })
+          .select('_id')
+          .lean(),
+        subtopicIds.length > 0
+          ? Quiz.find({
+              quiz_type: 'subtopic',
+              subtopic_id: { $in: subtopicIds },
+              status: 'published',
+            })
+              .select('_id')
+              .lean()
+          : Promise.resolve([]),
+      ]);
+
+      topicQuizzes.forEach((tq) => quizIds.push(tq._id));
+      subQuizzes.forEach((sq) => quizIds.push(sq._id));
+    }
+  }
+
+  return quizIds;
+};
+
+const getEffectiveQuestionsForQuiz = async (quiz, includeCorrectAnswer = false) => {
+  const quizIds = await getEffectiveQuizIds(quiz);
+  const q = Question.find({
+    quiz_id: { $in: quizIds },
+    status: { $ne: 'draft' },
+  }).sort({ order: 1, createdAt: 1 });
+  if (includeCorrectAnswer) {
+    q.select('+correct_answer');
+  } else {
+    q.select('-correct_answer');
+  }
+  return await q.exec();
+};
 
 const getQuizzes = async (query, isAdmin = false) => {
   const filter = {};
+  if (query.subtopicId) filter.subtopic_id = query.subtopicId;
   if (query.topicId) filter.topic_id = query.topicId;
   if (query.chapterId) filter.chapter_id = query.chapterId;
+  if (query.quizType) filter.quiz_type = query.quizType;
   if (!isAdmin) filter.status = 'published';
   return await Quiz.find(filter).sort({ createdAt: -1 });
 };
@@ -100,16 +174,15 @@ const startQuiz = async (quizId, studentId) => {
     throw error;
   }
 
-  // Questions WITHOUT correct_answer - only published/approved questions
-  const questions = await Question.find({
-    quiz_id: quizId,
-    status: { $ne: 'draft' },
-  }).sort({ order: 1, createdAt: 1 }).select('-correct_answer');
+  // Questions WITHOUT correct_answer - only published/approved questions (including aggregated subtopic/topic questions)
+  const questions = await getEffectiveQuestionsForQuiz(quiz, false);
   if (questions.length === 0) {
     const error = new Error('No published questions are available for this quiz yet.');
     error.statusCode = 400;
     throw error;
   }
+
+  const effectiveTotalMarks = questions.reduce((sum, q) => sum + (q.positive_marks || 0), 0) || quiz.total_marks;
 
   // Create or return existing in_progress attempt
   let attempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId, status: 'in_progress' });
@@ -117,7 +190,7 @@ const startQuiz = async (quizId, studentId) => {
     attempt = await QuizAttempt.create({
       student_id: studentId,
       quiz_id: quizId,
-      total_marks: quiz.total_marks,
+      total_marks: effectiveTotalMarks,
       status: 'in_progress',
     });
   }
@@ -165,10 +238,7 @@ const submitQuiz = async (quizId, studentId, answers) => {
   }
 
   // Fetch questions WITH correct_answer for server-side scoring (excluding drafts)
-  const questions = await Question.find({
-    quiz_id: quizId,
-    status: { $ne: 'draft' },
-  }).select('+correct_answer');
+  const questions = await getEffectiveQuestionsForQuiz(quiz, true);
 
   let obtained_marks = 0;
   let correct_count = 0;
@@ -246,13 +316,10 @@ const getAttemptById = async (attemptId, studentId) => {
     throw error;
   }
 
-  const targetQuizId = attempt.quiz_id?._id || attempt.quiz_id;
+  const targetQuiz = attempt.quiz_id && attempt.quiz_id.quiz_type ? attempt.quiz_id : await Quiz.findById(attempt.quiz_id);
   let questions = [];
-  if (attempt.status === 'submitted') {
-    // Return with correct_answer for review
-    questions = await Question.find({ quiz_id: targetQuizId }).select('+correct_answer').sort({ order: 1, createdAt: 1 });
-  } else {
-    questions = await Question.find({ quiz_id: targetQuizId }).select('-correct_answer').sort({ order: 1, createdAt: 1 });
+  if (targetQuiz) {
+    questions = await getEffectiveQuestionsForQuiz(targetQuiz, attempt.status === 'submitted');
   }
 
   return { attempt, questions };

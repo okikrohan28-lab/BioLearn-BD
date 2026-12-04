@@ -45,4 +45,25 @@ const deleteResource = async (req, res, next) => {
   }
 };
 
-module.exports = { getResources, createResource, updateResource, deleteResource };
+const uploadImage = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'Please select an image file to upload.' });
+    }
+    const imageUrl = `/uploads/resources/${req.file.filename}`;
+    res.status(201).json({
+      success: true,
+      message: 'Image uploaded successfully',
+      data: {
+        url: imageUrl,
+        file_name: req.file.originalname,
+        file_type: req.file.mimetype,
+        file_size: req.file.size,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { getResources, createResource, updateResource, deleteResource, uploadImage };

@@ -20,7 +20,7 @@ import {
   Send,
 } from 'lucide-react';
 
-export const TopicExerciseSection = ({ topicId, topicTitle, lang = 'en' }) => {
+export const TopicExerciseSection = ({ topicId, topicTitle, subtopicId = null, subtopicTitle = null, lang = 'en' }) => {
   const { isAuthenticated } = useAuth();
   const [exercises, setExercises] = useState([]);
   const [selectedAnswers, setSelectedAnswers] = useState({});
@@ -39,7 +39,7 @@ export const TopicExerciseSection = ({ topicId, topicTitle, lang = 'en' }) => {
       setSelectedAnswers({});
       setShowAuthPrompt(false);
       try {
-        const res = await getTopicExercises(topicId);
+        const res = await getTopicExercises(topicId, subtopicId);
         if (isMounted) {
           setExercises(res.data || []);
         }
@@ -58,7 +58,7 @@ export const TopicExerciseSection = ({ topicId, topicTitle, lang = 'en' }) => {
     return () => {
       isMounted = false;
     };
-  }, [topicId, isAuthenticated]);
+  }, [topicId, subtopicId, isAuthenticated]);
 
   const handleSelectOption = (questionId, optionLabel) => {
     if (submissionResult) return; // Prevent changing after submission until reset
@@ -85,7 +85,7 @@ export const TopicExerciseSection = ({ topicId, topicTitle, lang = 'en' }) => {
         selected_option: opt,
       }));
 
-      const res = await submitTopicExercises(topicId, payload);
+      const res = await submitTopicExercises(topicId, payload, subtopicId);
       setSubmissionResult(res.data);
     } catch (err) {
       setError(err.message || 'Failed to evaluate exercises.');

@@ -1,8 +1,11 @@
 const ExerciseQuestion = require('../models/ExerciseQuestion');
 const Topic = require('../models/Topic');
 
-const getTopicExercises = async (topicId, isAdmin = false, isAuthenticated = false) => {
+const getTopicExercises = async (topicId, isAdmin = false, isAuthenticated = false, subtopicId = null) => {
   const filter = { topic_id: topicId };
+  if (subtopicId) {
+    filter.subtopic_id = subtopicId;
+  }
   if (!isAdmin) {
     filter.status = 'published';
   }
@@ -18,21 +21,26 @@ const getTopicExercises = async (topicId, isAdmin = false, isAuthenticated = fal
   return await query.exec();
 };
 
-const submitTopicExercises = async (topicId, submittedAnswers = []) => {
-  // Fetch questions including correct_answer for grading
-  const questions = await ExerciseQuestion.find({
-    topic_id: topicId,
-    status: 'published',
-  })
-    .select('+correct_answer')
-    .sort({ order: 1, createdAt: 1 });
-
-  if (!questions || questions.length === 0) {
-    const error = new Error('No exercises found for this topic');
-    error.statusCode = 404;
-    throw error;
+const getChapterExercises = async (chapterId, isAdmin = false, isAuthenticated = false) => {
+  const topics = await Topic.find({ chapter_id: chapterId }).select('_id').lean();
+  const topicIds = topics.map((t) => t._id);
+  const filter = { topic_id: { $in: topicIds } };
+  if (!isAdmin) {
+    filter.status = 'published';
   }
 
+  const query = ExerciseQuestion.find(filter).sort({ order: 1, createdAt: 1 });
+  if (isAdmin) {
+    query.select('+correct_answer');
+  } else if (!isAuthenticated) {
+    query.select('-correct_answer -explanation');
+  } else {
+    query.select('-correct_answer');
+  }
+  return await query.exec();
+};
+
+const gradeExerciseQuestions = (questions, submittedAnswers = []) => {
   const answerMap = {};
   if (Array.isArray(submittedAnswers)) {
     submittedAnswers.forEach((ans) => {
@@ -79,7 +87,6 @@ const submitTopicExercises = async (topicId, submittedAnswers = []) => {
   const score_percent = total_marks > 0 ? Math.round((obtained_marks / total_marks) * 100) : 0;
 
   return {
-    topic_id: topicId,
     total_questions: questions.length,
     total_marks,
     obtained_marks,
@@ -88,6 +95,54 @@ const submitTopicExercises = async (topicId, submittedAnswers = []) => {
     incorrect_count,
     unanswered_count,
     results,
+  };
+};
+
+const submitTopicExercises = async (topicId, submittedAnswers = [], subtopicId = null) => {
+  const filter = {
+    topic_id: topicId,
+    status: 'published',
+  };
+  if (subtopicId) {
+    filter.subtopic_id = subtopicId;
+  }
+  // Fetch questions including correct_answer for grading
+  const questions = await ExerciseQuestion.find(filter)
+    .select('+correct_answer')
+    .sort({ order: 1, createdAt: 1 });
+
+  if (!questions || questions.length === 0) {
+    const error = new Error('No exercises found for this topic');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return {
+    topic_id: topicId,
+    subtopic_id: subtopicId || null,
+    ...gradeExerciseQuestions(questions, submittedAnswers),
+  };
+};
+
+const submitChapterExercises = async (chapterId, submittedAnswers = []) => {
+  const topics = await Topic.find({ chapter_id: chapterId }).select('_id').lean();
+  const topicIds = topics.map((t) => t._id);
+  const questions = await ExerciseQuestion.find({
+    topic_id: { $in: topicIds },
+    status: 'published',
+  })
+    .select('+correct_answer')
+    .sort({ order: 1, createdAt: 1 });
+
+  if (!questions || questions.length === 0) {
+    const error = new Error('No exercises found for this chapter');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return {
+    chapter_id: chapterId,
+    ...gradeExerciseQuestions(questions, submittedAnswers),
   };
 };
 
@@ -103,6 +158,7 @@ const createExerciseQuestion = async (data) => {
 
   return await ExerciseQuestion.create({
     topic_id,
+    subtopic_id: data.subtopic_id || null,
     question_text,
     options,
     correct_answer,
@@ -157,6 +213,7 @@ const createBulkExerciseQuestions = async (topicId, questions = []) => {
 
     validatedDocs.push({
       topic_id: topicId,
+      subtopic_id: q.subtopic_id || null,
       question_text: q.question_text.trim(),
       options: q.options,
       correct_answer: q.correct_answer,
@@ -197,7 +254,9 @@ const deleteExerciseQuestion = async (id) => {
 
 module.exports = {
   getTopicExercises,
+  getChapterExercises,
   submitTopicExercises,
+  submitChapterExercises,
   createExerciseQuestion,
   createBulkExerciseQuestions,
   updateExerciseQuestion,

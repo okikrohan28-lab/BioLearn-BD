@@ -14,7 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-export const TopicQuizSection = ({ topicId, topicTitle, lang = 'en' }) => {
+export const TopicQuizSection = ({ topicId, topicTitle, subtopicId = null, subtopicTitle = null, lang = 'en' }) => {
   const { isAuthenticated } = useAuth();
   const [quizzes, setQuizzes] = useState([]);
   const [previousAttempts, setPreviousAttempts] = useState({});
@@ -25,7 +25,8 @@ export const TopicQuizSection = ({ topicId, topicTitle, lang = 'en' }) => {
     const fetchTopicQuiz = async () => {
       setLoading(true);
       try {
-        const res = await getQuizzes({ topicId });
+        const params = subtopicId ? { subtopicId } : { topicId };
+        const res = await getQuizzes(params);
         const publishedQuizzes = (res.data || []).filter((q) => q.status === 'published');
         if (isMounted) {
           setQuizzes(publishedQuizzes);
@@ -57,13 +58,13 @@ export const TopicQuizSection = ({ topicId, topicTitle, lang = 'en' }) => {
       }
     };
 
-    if (topicId) {
+    if (topicId || subtopicId) {
       fetchTopicQuiz();
     }
     return () => {
       isMounted = false;
     };
-  }, [topicId, isAuthenticated]);
+  }, [topicId, subtopicId, isAuthenticated]);
 
   if (loading) {
     return (
@@ -82,7 +83,11 @@ export const TopicQuizSection = ({ topicId, topicTitle, lang = 'en' }) => {
     <section className="rounded-2xl border border-[#8BBDB0] bg-gradient-to-br from-[#F5F8F4] to-[#EAF3ED] p-5 sm:p-7 space-y-5 shadow-xs">
       <div className="border-b border-[#DCEAE3] pb-3">
         <h3 className="text-xl font-extrabold text-[#134E4A] font-['Poppins']">
-          {lang === 'bn' ? 'মূল্যায়ন কুইজ' : 'Topic Quiz'}
+          {subtopicTitle
+            ? `${subtopicTitle} Quiz`
+            : lang === 'bn'
+            ? 'মূল্যায়ন কুইজ'
+            : 'Topic Quiz'}
         </h3>
       </div>
 

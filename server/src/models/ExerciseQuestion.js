@@ -24,6 +24,12 @@ const exerciseQuestionSchema = new mongoose.Schema(
       required: [true, 'Associated topic is required'],
       index: true,
     },
+    subtopic_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Subtopic',
+      default: null,
+      index: true,
+    },
     question_text: {
       type: String,
       required: [true, 'Question text is required'],

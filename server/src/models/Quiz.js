@@ -13,8 +13,13 @@ const quizSchema = new mongoose.Schema(
     },
     quiz_type: {
       type: String,
-      enum: ['topic', 'chapter', 'weekly'],
+      enum: ['subtopic', 'topic', 'chapter', 'weekly'],
       required: [true, 'Quiz type is required'],
+    },
+    subtopic_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Subtopic',
+      default: null,
     },
     topic_id: {
       type: mongoose.Schema.Types.ObjectId,
@@ -47,8 +52,13 @@ const quizSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Pre-save validation: topic quiz requires topic_id, chapter quiz requires chapter_id
+// Pre-save validation: subtopic quiz requires subtopic_id, topic quiz requires topic_id, chapter quiz requires chapter_id
 quizSchema.pre('save', function () {
+  if (this.quiz_type === 'subtopic' && !this.subtopic_id) {
+    const error = new Error('A subtopic quiz must have a subtopic_id');
+    error.statusCode = 400;
+    throw error;
+  }
   if (this.quiz_type === 'topic' && !this.topic_id) {
     const error = new Error('A topic quiz must have a topic_id');
     error.statusCode = 400;

@@ -70,6 +70,37 @@ export const deleteTopic = async (id) => {
   return await api.delete(`/topics/${id}`);
 };
 
+// Subtopics
+export const getSubtopics = async (topicId) => {
+  const url = topicId ? `/subtopics?topicId=${topicId}` : '/subtopics';
+  return await api.get(url);
+};
+
+export const getSubtopicById = async (id) => {
+  return await api.get(`/subtopics/${id}`);
+};
+
+export const createSubtopic = async (data) => {
+  return await api.post('/subtopics', data);
+};
+
+export const updateSubtopic = async (id, data) => {
+  return await api.put(`/subtopics/${id}`, data);
+};
+
+export const deleteSubtopic = async (id) => {
+  return await api.delete(`/subtopics/${id}`);
+};
+
+// Upload single image from PC (for content blocks, etc.)
+export const uploadImageFile = async (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return await api.post('/resources/upload-image', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+};
+
 // Resources
 export const getResources = async (topicId) => api.get(`/resources?topicId=${topicId}`);
 export const createResource = async (data) => {
@@ -137,9 +168,23 @@ export const initiatePayment = async (data) => api.post('/payments', data);
 export const confirmDemoPayment = async (paymentId) => api.post(`/payments/${paymentId}/confirm-demo`);
 
 // Exercises (W3Schools-style practice MCQs)
-export const getTopicExercises = async (topicId) => api.get(`/exercises/topic/${topicId}`);
-export const getAdminTopicExercises = async (topicId) => api.get(`/exercises/admin/topic/${topicId}`);
-export const submitTopicExercises = async (topicId, answers) => api.post(`/exercises/topic/${topicId}/submit`, { answers });
+export const getTopicExercises = async (topicId, subtopicId = null) => {
+  const url = subtopicId
+    ? `/exercises/topic/${topicId}?subtopicId=${subtopicId}`
+    : `/exercises/topic/${topicId}`;
+  return api.get(url);
+};
+export const getChapterExercises = async (chapterId) => api.get(`/exercises/chapter/${chapterId}`);
+export const getAdminTopicExercises = async (topicId, subtopicId = null) => {
+  const url = subtopicId
+    ? `/exercises/admin/topic/${topicId}?subtopicId=${subtopicId}`
+    : `/exercises/admin/topic/${topicId}`;
+  return api.get(url);
+};
+export const submitTopicExercises = async (topicId, answers, subtopicId = null) =>
+  api.post(`/exercises/topic/${topicId}/submit`, { answers, ...(subtopicId ? { subtopicId } : {}) });
+export const submitChapterExercises = async (chapterId, answers) =>
+  api.post(`/exercises/chapter/${chapterId}/submit`, { answers });
 export const createExercise = async (data) => api.post('/exercises', data);
 export const createBulkExercises = async (topicId, questions) => api.post('/exercises/bulk', { topic_id: topicId, questions });
 export const updateExercise = async (id, data) => api.put(`/exercises/${id}`, data);

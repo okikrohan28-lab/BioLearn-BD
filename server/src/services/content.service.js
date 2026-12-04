@@ -1,6 +1,7 @@
 const Paper = require('../models/Paper');
 const Chapter = require('../models/Chapter');
 const Topic = require('../models/Topic');
+const Subtopic = require('../models/Subtopic');
 const ExerciseQuestion = require('../models/ExerciseQuestion');
 const Quiz = require('../models/Quiz');
 const Resource = require('../models/Resource');
@@ -245,7 +246,91 @@ const deleteTopic = async (id) => {
     error.statusCode = 404;
     throw error;
   }
+  await Subtopic.deleteMany({ topic_id: id });
   return topic;
+};
+
+// ==================== SUBTOPIC SERVICES ====================
+
+const getSubtopics = async (filter = {}) => {
+  return await Subtopic.find(filter)
+    .populate('topic_id', 'title topic_no chapter_id')
+    .sort({ subtopic_no: 1 });
+};
+
+const getSubtopicById = async (id, filter = {}) => {
+  const subtopic = await Subtopic.findOne({ _id: id, ...filter }).populate(
+    'topic_id',
+    'title topic_no chapter_id'
+  );
+  if (!subtopic) {
+    const error = new Error('Subtopic not found');
+    error.statusCode = 404;
+    throw error;
+  }
+  return subtopic;
+};
+
+const createSubtopic = async (subtopicData) => {
+  const { topic_id, subtopic_no } = subtopicData;
+  const topic = await Topic.findById(topic_id);
+  if (!topic) {
+    const error = new Error('Associated topic not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const existing = await Subtopic.findOne({ topic_id, subtopic_no: Number(subtopic_no) });
+  if (existing) {
+    const error = new Error(`Subtopic ${subtopic_no} already exists in this topic`);
+    error.statusCode = 409;
+    throw error;
+  }
+
+  return await Subtopic.create({ ...subtopicData, subtopic_no: Number(subtopic_no) });
+};
+
+const updateSubtopic = async (id, updateData) => {
+  if (updateData.subtopic_no && updateData.topic_id) {
+    const existing = await Subtopic.findOne({
+      _id: { $ne: id },
+      topic_id: updateData.topic_id,
+      subtopic_no: Number(updateData.subtopic_no),
+    });
+    if (existing) {
+      const error = new Error(`Subtopic ${updateData.subtopic_no} already exists in this topic`);
+      error.statusCode = 409;
+      throw error;
+    }
+  }
+
+  const payload = { ...updateData };
+  if (payload.subtopic_no !== undefined) {
+    payload.subtopic_no = Number(payload.subtopic_no);
+  }
+
+  const subtopic = await Subtopic.findByIdAndUpdate(
+    id,
+    { $set: payload },
+    { new: true, runValidators: true }
+  ).populate('topic_id', 'title topic_no chapter_id');
+
+  if (!subtopic) {
+    const error = new Error('Subtopic not found');
+    error.statusCode = 404;
+    throw error;
+  }
+  return subtopic;
+};
+
+const deleteSubtopic = async (id) => {
+  const subtopic = await Subtopic.findByIdAndDelete(id);
+  if (!subtopic) {
+    const error = new Error('Subtopic not found');
+    error.statusCode = 404;
+    throw error;
+  }
+  return subtopic;
 };
 
 // ==================== HIERARCHICAL CATALOGUE SERVICE ====================
@@ -254,19 +339,32 @@ const getFullCatalogue = async (isAdmin = false) => {
   const paperFilter = isAdmin ? {} : { status: 'published' };
   const chapterFilter = isAdmin ? {} : { status: 'published' };
   const topicFilter = isAdmin ? {} : { status: 'published' };
+  const subtopicFilter = isAdmin ? {} : { status: 'published' };
 
-  const [papers, chapters, topics] = await Promise.all([
+  const [papers, chapters, topics, subtopics] = await Promise.all([
     Paper.find(paperFilter).sort({ title: 1 }).lean(),
     Chapter.find(chapterFilter).sort({ chapter_no: 1 }).lean(),
     Topic.find(topicFilter).sort({ topic_no: 1 }).lean(),
+    Subtopic.find(subtopicFilter).sort({ subtopic_no: 1 }).lean(),
   ]);
 
-  // Group topics by chapter_id
+  // Group subtopics by topic_id
+  const subtopicsByTopic = {};
+  subtopics.forEach((st) => {
+    const tId = st.topic_id.toString();
+    if (!subtopicsByTopic[tId]) subtopicsByTopic[tId] = [];
+    subtopicsByTopic[tId].push(st);
+  });
+
+  // Group topics by chapter_id and embed subtopics
   const topicsByChapter = {};
   topics.forEach((t) => {
     const chId = t.chapter_id.toString();
     if (!topicsByChapter[chId]) topicsByChapter[chId] = [];
-    topicsByChapter[chId].push(t);
+    topicsByChapter[chId].push({
+      ...t,
+      subtopics: subtopicsByTopic[t._id.toString()] || [],
+    });
   });
 
   // Group chapters by paper_id and embed topics
@@ -499,6 +597,12 @@ module.exports = {
   createTopic,
   updateTopic,
   deleteTopic,
+  // Subtopics
+  getSubtopics,
+  getSubtopicById,
+  createSubtopic,
+  updateSubtopic,
+  deleteSubtopic,
   // Hierarchical
   getFullCatalogue,
   getCurriculumProgress,

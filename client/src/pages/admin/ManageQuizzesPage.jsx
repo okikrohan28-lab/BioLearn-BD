@@ -3,6 +3,7 @@ import {
   getPapers,
   getChapters,
   getTopics,
+  getSubtopics,
   getQuizzes,
   createQuiz,
   updateQuiz,
@@ -32,6 +33,7 @@ export const ManageQuizzesPage = () => {
   const [papers, setPapers] = useState([]);
   const [chapters, setChapters] = useState([]);
   const [topics, setTopics] = useState([]);
+  const [subtopics, setSubtopics] = useState([]);
 
   const [filterType, setFilterType] = useState('all');
   const [loading, setLoading] = useState(true);
@@ -46,6 +48,7 @@ export const ManageQuizzesPage = () => {
     title: '',
     description: '',
     quiz_type: 'topic',
+    subtopic_id: '',
     topic_id: '',
     chapter_id: '',
     time_limit_minutes: 15,
@@ -86,16 +89,18 @@ export const ManageQuizzesPage = () => {
     setLoading(true);
     setError('');
     try {
-      const [qRes, pRes, chRes, tRes] = await Promise.all([
+      const [qRes, pRes, chRes, tRes, sRes] = await Promise.all([
         getQuizzes({}),
         getPapers(),
         getChapters(),
         getTopics(),
+        getSubtopics(),
       ]);
       setQuizzes(qRes.data || []);
       setPapers(pRes.data || []);
       setChapters(chRes.data || []);
       setTopics(tRes.data || []);
+      setSubtopics(sRes.data || []);
     } catch (err) {
       setError(err.message || 'Failed to load quizzes');
     } finally {
@@ -113,6 +118,7 @@ export const ManageQuizzesPage = () => {
       title: '',
       description: '',
       quiz_type: 'topic',
+      subtopic_id: subtopics[0]?._id || '',
       topic_id: topics[0]?._id || '',
       chapter_id: chapters[0]?._id || '',
       time_limit_minutes: 15,
@@ -129,6 +135,7 @@ export const ManageQuizzesPage = () => {
       title: q.title || '',
       description: q.description || '',
       quiz_type: q.quiz_type || 'topic',
+      subtopic_id: q.subtopic_id?._id || q.subtopic_id || '',
       topic_id: q.topic_id?._id || q.topic_id || '',
       chapter_id: q.chapter_id?._id || q.chapter_id || '',
       time_limit_minutes: q.time_limit_minutes || '',
@@ -156,15 +163,23 @@ export const ManageQuizzesPage = () => {
         status: quizFormData.status,
       };
 
-      if (quizFormData.quiz_type === 'topic') {
+      if (quizFormData.quiz_type === 'subtopic') {
+        if (!quizFormData.subtopic_id) throw new Error('Please select an associated Subtopic.');
+        payload.subtopic_id = quizFormData.subtopic_id;
+        payload.topic_id = null;
+        payload.chapter_id = null;
+      } else if (quizFormData.quiz_type === 'topic') {
         if (!quizFormData.topic_id) throw new Error('Please select an associated Topic.');
         payload.topic_id = quizFormData.topic_id;
+        payload.subtopic_id = null;
         payload.chapter_id = null;
       } else if (quizFormData.quiz_type === 'chapter') {
         if (!quizFormData.chapter_id) throw new Error('Please select an associated Chapter.');
         payload.chapter_id = quizFormData.chapter_id;
         payload.topic_id = null;
+        payload.subtopic_id = null;
       } else {
+        payload.subtopic_id = null;
         payload.topic_id = null;
         payload.chapter_id = null;
       }
@@ -430,6 +445,7 @@ export const ManageQuizzesPage = () => {
       <div className="flex items-center gap-2 border-b pb-2" style={{ borderColor: '#B8D8CF' }}>
         {[
           { id: 'all', label: 'All Quizzes' },
+          { id: 'subtopic', label: 'Subtopic Quizzes' },
           { id: 'topic', label: 'Topic Quizzes' },
           { id: 'chapter', label: 'Chapter Quizzes' },
           { id: 'weekly', label: 'Weekly Challenge Quizzes' },
@@ -615,13 +631,36 @@ export const ManageQuizzesPage = () => {
                   className="w-full px-3.5 py-2 text-xs rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
                   style={{ borderColor: '#B8D8CF', color: '#1E293B' }}
                 >
-                  <option value="topic">Topic Quiz (Attached to single Topic)</option>
-                  <option value="chapter">Chapter Quiz (Attached to single Chapter)</option>
+                  <option value="subtopic">Subtopic Quiz (Isolated to single Subtopic)</option>
+                  <option value="topic">Topic Quiz (Topic + its Subtopics)</option>
+                  <option value="chapter">Chapter Quiz (All Topics & Subtopics in Chapter)</option>
                   <option value="weekly">Weekly Challenge Assessment</option>
                 </select>
               </div>
 
-              {/* Conditional Target: Topic vs Chapter */}
+              {/* Conditional Target: Subtopic vs Topic vs Chapter */}
+              {quizFormData.quiz_type === 'subtopic' && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>
+                    Select Associated Subtopic *
+                  </label>
+                  <select
+                    required
+                    value={quizFormData.subtopic_id}
+                    onChange={(e) => setQuizFormData({ ...quizFormData, subtopic_id: e.target.value })}
+                    className="w-full px-3.5 py-2 text-xs rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
+                    style={{ borderColor: '#B8D8CF', color: '#1E293B' }}
+                  >
+                    <option value="">-- Choose Subtopic --</option>
+                    {subtopics.map((st) => (
+                      <option key={st._id} value={st._id}>
+                        {st.topic_id?.title ? `${st.topic_id.title} → ` : ''}Subtopic {st.subtopic_no}: {st.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {quizFormData.quiz_type === 'topic' && (
                 <div>
                   <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>

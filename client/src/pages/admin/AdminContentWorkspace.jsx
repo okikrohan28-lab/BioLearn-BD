@@ -11,6 +11,11 @@ import {
   createTopic,
   updateTopic,
   deleteTopic,
+  getSubtopics,
+  createSubtopic,
+  updateSubtopic,
+  deleteSubtopic,
+  uploadImageFile,
   getAdminTopicExercises,
   createExercise,
   createBulkExercises,
@@ -84,6 +89,20 @@ export const AdminContentWorkspace = () => {
     access_level: 'free',
     status: 'published',
   });
+
+  // Subtopics
+  const [subtopics, setSubtopics] = useState([]);
+  const [subtopicModalOpen, setSubtopicModalOpen] = useState(false);
+  const [editingSubtopic, setEditingSubtopic] = useState(null);
+  const [subtopicFormData, setSubtopicFormData] = useState({
+    subtopic_no: 1,
+    title: '',
+    description: '',
+    status: 'published',
+  });
+  const [selectedExerciseSubtopicId, setSelectedExerciseSubtopicId] = useState('');
+  const [selectedQuizSubtopicId, setSelectedQuizSubtopicId] = useState('');
+  const [uploadingImageIdx, setUploadingImageIdx] = useState(null);
 
   // Central Management Tab: 'content' | 'exercises' | 'quizzes' | 'video' | 'resources'
   const [activeTab, setActiveTab] = useState('content');
@@ -230,6 +249,7 @@ export const AdminContentWorkspace = () => {
   useEffect(() => {
     if (!selectedTopic?._id) {
       setTopicDetail(null);
+      setSubtopics([]);
       setContentBlocks([]);
       setExercises([]);
       setQuizzes([]);
@@ -238,8 +258,9 @@ export const AdminContentWorkspace = () => {
     }
     const loadTopicFullData = async () => {
       try {
-        const [tdRes, exRes, qzRes, resRes] = await Promise.all([
+        const [tdRes, subRes, exRes, qzRes, resRes] = await Promise.all([
           getTopicById(selectedTopic._id),
+          getSubtopics(selectedTopic._id),
           getAdminTopicExercises(selectedTopic._id),
           getQuizzes({ topicId: selectedTopic._id }),
           getResources(selectedTopic._id),
@@ -247,6 +268,9 @@ export const AdminContentWorkspace = () => {
 
         const detail = tdRes.data || selectedTopic;
         setTopicDetail(detail);
+        setSubtopics(subRes.data || []);
+        setSelectedExerciseSubtopicId('');
+        setSelectedQuizSubtopicId('');
         setIntroduction(detail.introduction || detail.description || '');
         setContentBlocks(Array.isArray(detail.content_blocks) ? detail.content_blocks : []);
         setVideoFormData({
@@ -279,6 +303,90 @@ export const AdminContentWorkspace = () => {
   const showNotification = (msg) => {
     setMessage(msg);
     setTimeout(() => setMessage(''), 3500);
+  };
+
+  // ===================== SUBTOPIC ACTIONS =====================
+  const openAddSubtopicModal = () => {
+    setEditingSubtopic(null);
+    setSubtopicFormData({
+      subtopic_no: subtopics.length + 1,
+      title: '',
+      description: '',
+      status: 'published',
+    });
+    setSubtopicModalOpen(true);
+  };
+
+  const openEditSubtopicModal = (st) => {
+    setEditingSubtopic(st);
+    setSubtopicFormData({
+      subtopic_no: st.subtopic_no,
+      title: st.title,
+      description: st.description || '',
+      status: st.status || 'published',
+    });
+    setSubtopicModalOpen(true);
+  };
+
+  const handleSaveSubtopic = async (e) => {
+    e.preventDefault();
+    if (!selectedTopic?._id) return;
+    setSaving(true);
+    setError('');
+    try {
+      if (editingSubtopic) {
+        const res = await updateSubtopic(editingSubtopic._id, {
+          ...subtopicFormData,
+          topic_id: selectedTopic._id,
+        });
+        setSubtopics((prev) => prev.map((s) => (s._id === editingSubtopic._id ? res.data : s)));
+        showNotification(`Subtopic ${subtopicFormData.subtopic_no} updated.`);
+      } else {
+        const res = await createSubtopic({
+          ...subtopicFormData,
+          topic_id: selectedTopic._id,
+        });
+        setSubtopics((prev) => [...prev, res.data]);
+        showNotification(`Subtopic ${subtopicFormData.subtopic_no} created.`);
+      }
+      setSubtopicModalOpen(false);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to save subtopic');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteSubtopic = async (st) => {
+    if (!window.confirm(`Delete Subtopic ${st.subtopic_no}: "${st.title}"?`)) return;
+    setError('');
+    try {
+      await deleteSubtopic(st._id);
+      setSubtopics((prev) => prev.filter((s) => s._id !== st._id));
+      if (selectedExerciseSubtopicId === st._id) setSelectedExerciseSubtopicId('');
+      if (selectedQuizSubtopicId === st._id) setSelectedQuizSubtopicId('');
+      showNotification(`Subtopic "${st.title}" deleted.`);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to delete subtopic');
+    }
+  };
+
+  const handleUploadBlockImage = async (idx, file) => {
+    if (!file) return;
+    setUploadingImageIdx(idx);
+    setError('');
+    try {
+      const res = await uploadImageFile(file);
+      const uploadedUrl = res.data?.url;
+      if (uploadedUrl) {
+        handleUpdateBlock(idx, 'image_url', uploadedUrl);
+        showNotification('Image uploaded from your computer!');
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to upload image');
+    } finally {
+      setUploadingImageIdx(null);
+    }
   };
 
   // Scroll Chapters Bar
@@ -526,6 +634,7 @@ export const AdminContentWorkspace = () => {
       correct_answer: item.correct_answer,
       explanation: item.explanation?.trim() || '',
       positive_marks: Number(item.positive_marks) || 1,
+      ...(selectedExerciseSubtopicId ? { subtopic_id: selectedExerciseSubtopicId } : {}),
     }));
 
     try {
@@ -938,6 +1047,65 @@ export const AdminContentWorkspace = () => {
               </button>
             )}
           </div>
+
+          {/* Subtopics under Selected Topic */}
+          {selectedTopic && (
+            <div className="border-t border-[#B8D8CF] bg-white/60 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#134E4A]">
+                  Subtopics ({subtopics.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={openAddSubtopicModal}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#0F766E] text-white hover:bg-[#134E4A] transition cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add Subtopic</span>
+                </button>
+              </div>
+
+              {subtopics.length === 0 ? (
+                <p className="text-[11px] text-slate-500 italic py-1">
+                  No subtopics yet for Topic {selectedTopic.topic_no}.
+                </p>
+              ) : (
+                <div className="space-y-1 max-h-48 overflow-y-auto">
+                  {subtopics.map((st) => (
+                    <div
+                      key={st._id}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#DCEAE3] bg-white flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="truncate flex items-center gap-1.5 min-w-0">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#EAF3ED] text-[#0F766E]">
+                          {st.subtopic_no}
+                        </span>
+                        <span className="truncate font-medium text-[#1E293B]">{st.title}</span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditSubtopicModal(st)}
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-[#0F766E]"
+                          title="Edit Subtopic"
+                        >
+                          <Edit2 className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSubtopic(st)}
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rose-600"
+                          title="Delete Subtopic"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Central Content Editor & Assessment Studio (8 Cols) */}
@@ -1099,13 +1267,30 @@ export const AdminContentWorkspace = () => {
                             />
                           ) : block.block_type === 'image' ? (
                             <div className="space-y-2 bg-white p-3 rounded-lg border border-[#B8D8CF]">
-                              <input
-                                type="text"
-                                value={block.image_url || ''}
-                                onChange={(e) => handleUpdateBlock(idx, 'image_url', e.target.value)}
-                                placeholder="Image URL (e.g. /uploads/resources/... or https://...)"
-                                className="w-full p-2 text-xs rounded border border-[#B8D8CF] focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
-                              />
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  type="text"
+                                  value={block.image_url || ''}
+                                  onChange={(e) => handleUpdateBlock(idx, 'image_url', e.target.value)}
+                                  placeholder="Image URL (https://...) or upload from PC →"
+                                  className="flex-1 p-2 text-xs rounded border border-[#B8D8CF] focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
+                                />
+                                <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded border border-[#0F766E] bg-[#EAF3ED] text-[#0F766E] hover:bg-[#DCEAE3] text-xs font-bold cursor-pointer shrink-0 transition">
+                                  <UploadCloud className="w-3.5 h-3.5" />
+                                  <span>{uploadingImageIdx === idx ? 'Uploading...' : 'Upload from PC'}</span>
+                                  <input
+                                    type="file"
+                                    accept=".jpg,.jpeg,.png"
+                                    className="hidden"
+                                    disabled={uploadingImageIdx === idx}
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      if (f) handleUploadBlockImage(idx, f);
+                                      e.target.value = '';
+                                    }}
+                                  />
+                                </label>
+                              </div>
                               <input
                                 type="text"
                                 value={block.image_caption || ''}
@@ -1224,15 +1409,29 @@ export const AdminContentWorkspace = () => {
               {/* TAB 2: MCQ EXERCISE MANAGEMENT */}
               {activeTab === 'exercises' && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-bold text-[#134E4A]">MCQ Practice Exercises</h4>
                       <p className="text-xs text-[#475569]">
-                        Interactive practice questions shown directly below topic explanation.
+                        Topic MCQs include all subtopic MCQs under this topic. Select a subtopic to scope new MCQs to it.
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {subtopics.length > 0 && (
+                        <select
+                          value={selectedExerciseSubtopicId}
+                          onChange={(e) => setSelectedExerciseSubtopicId(e.target.value)}
+                          className="px-2.5 py-1.5 text-xs rounded-lg border border-[#B8D8CF] bg-white text-[#134E4A] font-medium"
+                        >
+                          <option value="">Topic-Level (All)</option>
+                          {subtopics.map((st) => (
+                            <option key={st._id} value={st._id}>
+                              Subtopic {st.subtopic_no}: {st.title}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <button
                         onClick={() => openAddQuestionsModal('exercise')}
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#0F766E] text-white hover:bg-[#134E4A] transition shadow-xs cursor-pointer"
@@ -1327,7 +1526,10 @@ export const AdminContentWorkspace = () => {
                     <div>
                       <h4 className="text-sm font-bold text-[#134E4A]">Topic Quiz</h4>
                       <p className="text-xs text-[#475569]">
-                        Graded timed assessment for this topic with server-side evaluation.
+                        Graded timed assessment for this topic (automatically includes questions from its subtopics).{' '}
+                        <Link to="/admin/quizzes" className="text-[#0F766E] font-semibold underline hover:text-[#134E4A]">
+                          Manage Subtopic &amp; Chapter Quizzes →
+                        </Link>
                       </p>
                     </div>
 
@@ -1692,6 +1894,87 @@ export const AdminContentWorkspace = () => {
                   className="px-5 py-2 rounded-lg text-xs font-bold text-white bg-[#0F766E] hover:bg-[#134E4A]"
                 >
                   Save Chapter
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ADD / EDIT SUBTOPIC */}
+      {subtopicModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-[#B8D8CF] shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h4 className="font-bold text-base text-[#134E4A]">
+                {editingSubtopic ? 'Edit Subtopic' : `Add Subtopic to Topic ${selectedTopic?.topic_no}`}
+              </h4>
+              <button onClick={() => setSubtopicModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSubtopic} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Subtopic Number *</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={subtopicFormData.subtopic_no}
+                  onChange={(e) => setSubtopicFormData({ ...subtopicFormData, subtopic_no: Number(e.target.value) })}
+                  className="w-full p-2.5 text-xs rounded-lg border border-[#B8D8CF]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Subtopic Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={subtopicFormData.title}
+                  onChange={(e) => setSubtopicFormData({ ...subtopicFormData, title: e.target.value })}
+                  placeholder="e.g. The Plant Cell Wall"
+                  className="w-full p-2.5 text-xs rounded-lg border border-[#B8D8CF]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  value={subtopicFormData.description}
+                  onChange={(e) => setSubtopicFormData({ ...subtopicFormData, description: e.target.value })}
+                  className="w-full p-2.5 text-xs rounded-lg border border-[#B8D8CF]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1">Status</label>
+                <select
+                  value={subtopicFormData.status}
+                  onChange={(e) => setSubtopicFormData({ ...subtopicFormData, status: e.target.value })}
+                  className="w-full p-2.5 text-xs rounded-lg border border-[#B8D8CF]"
+                >
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSubtopicModalOpen(false)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold border text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-lg text-xs font-bold text-white bg-[#0F766E] hover:bg-[#134E4A] disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Save Subtopic'}
                 </button>
               </div>
             </form>

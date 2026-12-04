@@ -3,9 +3,25 @@ const exerciseService = require('../services/exercise.service');
 const getTopicExercises = async (req, res, next) => {
   try {
     const { topicId } = req.params;
+    const { subtopicId } = req.query;
     const isAdmin = ['admin', 'superadmin', 'content_manager'].includes(req.role);
     const isAuthenticated = !!req.user;
-    const exercises = await exerciseService.getTopicExercises(topicId, isAdmin, isAuthenticated);
+    const exercises = await exerciseService.getTopicExercises(topicId, isAdmin, isAuthenticated, subtopicId || null);
+    res.status(200).json({
+      success: true,
+      data: exercises,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getChapterExercises = async (req, res, next) => {
+  try {
+    const { chapterId } = req.params;
+    const isAdmin = ['admin', 'superadmin', 'content_manager'].includes(req.role);
+    const isAuthenticated = !!req.user;
+    const exercises = await exerciseService.getChapterExercises(chapterId, isAdmin, isAuthenticated);
     res.status(200).json({
       success: true,
       data: exercises,
@@ -31,11 +47,26 @@ const getAdminTopicExercises = async (req, res, next) => {
 const submitTopicExercises = async (req, res, next) => {
   try {
     const { topicId } = req.params;
-    const { answers } = req.body;
-    const result = await exerciseService.submitTopicExercises(topicId, answers);
+    const { answers, subtopicId } = req.body;
+    const result = await exerciseService.submitTopicExercises(topicId, answers, subtopicId || null);
     res.status(200).json({
       success: true,
       message: 'Exercise evaluated successfully',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const submitChapterExercises = async (req, res, next) => {
+  try {
+    const { chapterId } = req.params;
+    const { answers } = req.body;
+    const result = await exerciseService.submitChapterExercises(chapterId, answers);
+    res.status(200).json({
+      success: true,
+      message: 'Chapter exercise evaluated successfully',
       data: result,
     });
   } catch (error) {
@@ -100,8 +131,10 @@ const deleteExercise = async (req, res, next) => {
 
 module.exports = {
   getTopicExercises,
+  getChapterExercises,
   getAdminTopicExercises,
   submitTopicExercises,
+  submitChapterExercises,
   createExercise,
   createBulkExercises,
   updateExercise,

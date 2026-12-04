@@ -4,6 +4,7 @@ const Admin = require('../models/Admin');
 const Paper = require('../models/Paper');
 const Chapter = require('../models/Chapter');
 const Topic = require('../models/Topic');
+const Subtopic = require('../models/Subtopic');
 
 const seedDatabase = async () => {
   try {
@@ -59,18 +60,18 @@ const seedDatabase = async () => {
       });
 
       // Paper 1 Topics
-      await Topic.create([
+      const [top1_1] = await Topic.create([
         {
           chapter_id: ch1_1._id,
           topic_no: 1,
-          title: 'Cell Wall & Plasma Membrane (কোষ প্রাচীর ও প্লাজমা মেমব্রেন)',
+          title: 'Cell Wall and Plasma Membrane (কোষ প্রাচীর ও প্লাজমা মেমব্রেন)',
           description: 'Structure of Fluid Mosaic Model and cell wall composition.',
           status: 'published',
         },
         {
           chapter_id: ch1_1._id,
           topic_no: 2,
-          title: 'Nucleus and Chromosomes (নিউক্লিয়াস ও ক্রোমোজোম)',
+          title: 'Nucleus and Chromosome (নিউক্লিয়াস ও ক্রোমোজোম)',
           description: 'Detailed morphology of the nucleus and nuclear material.',
           status: 'published',
         },
@@ -79,6 +80,24 @@ const seedDatabase = async () => {
           topic_no: 1,
           title: 'Stages of Mitosis (মাইটোসিস বিভাজনের পর্যায়সমূহ)',
           description: 'Prophase, Metaphase, Anaphase, Telophase.',
+          status: 'published',
+        },
+      ]);
+
+      // Subtopics for Botany Chapter 1 Topic 1
+      await Subtopic.create([
+        {
+          topic_id: top1_1._id,
+          subtopic_no: 1,
+          title: 'The Plant Cell Wall',
+          description: 'Middle lamella, primary cell wall, secondary cell wall, and chemical composition.',
+          status: 'published',
+        },
+        {
+          topic_id: top1_1._id,
+          subtopic_no: 2,
+          title: 'The Plasma Membrane and Fluid Mosaic',
+          description: 'Phospholipid bilayer, membrane proteins, and the Fluid Mosaic Model by Singer & Nicolson.',
           status: 'published',
         },
       ]);
@@ -119,6 +138,53 @@ const seedDatabase = async () => {
       ]);
 
       console.log('✅ Biology syllabus seeded successfully!');
+    }
+
+    // Ensure Botany Chapter 1 has Topic 1 (Cell Wall and Plasma Membrane) with Subtopics 1 & 2, and Topic 2 (Nucleus and Chromosome)
+    const botanyPaper = await Paper.findOne({ title: /botany|1st/i });
+    if (botanyPaper) {
+      const ch1 = await Chapter.findOne({ paper_id: botanyPaper._id, chapter_no: 1 });
+      if (ch1) {
+        let topic1 = await Topic.findOne({ chapter_id: ch1._id, topic_no: 1 });
+        if (!topic1) {
+          topic1 = await Topic.create({
+            chapter_id: ch1._id,
+            topic_no: 1,
+            title: 'Cell Wall and Plasma Membrane',
+            description: 'Structure of Fluid Mosaic Model and cell wall composition.',
+            status: 'published',
+          });
+        }
+        const existingSubtopics = await Subtopic.countDocuments({ topic_id: topic1._id });
+        if (existingSubtopics === 0) {
+          await Subtopic.create([
+            {
+              topic_id: topic1._id,
+              subtopic_no: 1,
+              title: 'The Plant Cell Wall',
+              description: 'Middle lamella, primary cell wall, secondary cell wall, and chemical composition.',
+              status: 'published',
+            },
+            {
+              topic_id: topic1._id,
+              subtopic_no: 2,
+              title: 'The Plasma Membrane and Fluid Mosaic',
+              description: 'Phospholipid bilayer, membrane proteins, and the Fluid Mosaic Model by Singer & Nicolson.',
+              status: 'published',
+            },
+          ]);
+        }
+        const topic2 = await Topic.findOne({ chapter_id: ch1._id, topic_no: 2 });
+        if (!topic2) {
+          await Topic.create({
+            chapter_id: ch1._id,
+            topic_no: 2,
+            title: 'Nucleus and Chromosome',
+            description: 'Detailed morphology of the nucleus and nuclear material.',
+            status: 'published',
+          });
+        }
+      }
     }
   } catch (error) {
     console.error('Seeding error:', error.message);

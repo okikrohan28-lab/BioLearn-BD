@@ -64,6 +64,17 @@ const topicSchema = z.object({
   }).passthrough(),
 });
 
+const subtopicSchema = z.object({
+  body: z.object({
+    topic_id: z.string({ required_error: 'Topic ID is required' }).regex(objectIdRegex, 'Invalid Topic ID format'),
+    subtopic_no: z.coerce.number({ required_error: 'Subtopic number is required' }).int().min(1, 'Subtopic number must be at least 1'),
+    title: z.string({ required_error: 'Title is required' }).trim().min(2, 'Title must be at least 2 characters'),
+    description: z.string().trim().optional(),
+    content_blocks: z.array(z.any()).optional(),
+    status: z.enum(['published', 'draft', 'archived']).default('published'),
+  }).passthrough(),
+});
+
 module.exports = {
   registerSchema,
   loginSchema,
@@ -71,4 +82,5 @@ module.exports = {
   paperSchema,
   chapterSchema,
   topicSchema,
+  subtopicSchema,
 };

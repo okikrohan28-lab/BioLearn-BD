@@ -1,8 +1,10 @@
 const express = require('express');
 const {
   getTopicExercises,
+  getChapterExercises,
   getAdminTopicExercises,
   submitTopicExercises,
+  submitChapterExercises,
   createExercise,
   createBulkExercises,
   updateExercise,
@@ -15,6 +17,8 @@ const router = express.Router();
 // Student read (public/guest allowed) & authenticated submit
 router.get('/topic/:topicId', optionalAuth, getTopicExercises);
 router.post('/topic/:topicId/submit', authenticate, submitTopicExercises);
+router.get('/chapter/:chapterId', optionalAuth, getChapterExercises);
+router.post('/chapter/:chapterId/submit', authenticate, submitChapterExercises);
 
 // Admin-only management
 router.get('/admin/topic/:topicId', authenticate, authorize('admin'), getAdminTopicExercises);
