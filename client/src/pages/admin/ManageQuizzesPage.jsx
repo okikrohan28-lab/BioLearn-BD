@@ -47,6 +47,10 @@ export const ManageQuizzesPage = () => {
   const [quizFormData, setQuizFormData] = useState({
     title: '',
     description: '',
+    paper_scope: 'paper1',
+    chapter_ids: [],
+    topic_ids: [],
+    subtopic_ids: [],
     quiz_type: 'topic',
     subtopic_id: '',
     topic_id: '',
@@ -112,15 +116,31 @@ export const ManageQuizzesPage = () => {
     fetchQuizzes();
   }, []);
 
+  // Resolve Paper 1 & Paper 2 references
+  const paper1 = papers.find((p) => /1st|botany/i.test(p.title)) || papers[0] || null;
+  const paper2 = papers.find((p) => /2nd|zoology/i.test(p.title)) || papers[1] || null;
+
+  const getIdStr = (val) => (val && typeof val === 'object' ? val._id : val) || '';
+
   const openCreateQuizModal = () => {
     setEditingQuiz(null);
+    const defaultCh = paper1
+      ? chapters.find((c) => getIdStr(c.paper_id) === paper1._id)
+      : chapters[0];
+    const defaultTopic = defaultCh
+      ? topics.find((t) => getIdStr(t.chapter_id) === defaultCh._id)
+      : topics[0];
     setQuizFormData({
       title: '',
       description: '',
+      paper_scope: 'paper1',
+      chapter_ids: defaultCh ? [defaultCh._id] : [],
+      topic_ids: defaultTopic ? [defaultTopic._id] : [],
+      subtopic_ids: [],
       quiz_type: 'topic',
       subtopic_id: subtopics[0]?._id || '',
-      topic_id: topics[0]?._id || '',
-      chapter_id: chapters[0]?._id || '',
+      topic_id: defaultTopic?._id || '',
+      chapter_id: defaultCh?._id || '',
       time_limit_minutes: 15,
       total_marks: 10,
       pass_marks: 5,
@@ -131,13 +151,43 @@ export const ManageQuizzesPage = () => {
 
   const openEditQuizModal = (q) => {
     setEditingQuiz(q);
+    const qSubId = getIdStr(q.subtopic_id);
+    const qTopId = getIdStr(q.topic_id);
+    const qChId = getIdStr(q.chapter_id);
+
+    // Infer hierarchy if editing a legacy quiz without array fields
+    let initSubIds = Array.isArray(q.subtopic_ids) && q.subtopic_ids.length > 0 ? q.subtopic_ids.map(getIdStr) : (qSubId ? [qSubId] : []);
+    let initTopIds = Array.isArray(q.topic_ids) && q.topic_ids.length > 0 ? q.topic_ids.map(getIdStr) : (qTopId ? [qTopId] : []);
+    let initChIds = Array.isArray(q.chapter_ids) && q.chapter_ids.length > 0 ? q.chapter_ids.map(getIdStr) : (qChId ? [qChId] : []);
+
+    if (initSubIds.length > 0 && initTopIds.length === 0) {
+      const subObj = subtopics.find((s) => s._id === initSubIds[0]);
+      if (subObj) initTopIds = [getIdStr(subObj.topic_id)];
+    }
+    if (initTopIds.length > 0 && initChIds.length === 0) {
+      const topObj = topics.find((t) => t._id === initTopIds[0]);
+      if (topObj) initChIds = [getIdStr(topObj.chapter_id)];
+    }
+
+    let inferredScope = q.paper_scope || 'paper1';
+    if (!q.paper_scope && initChIds.length > 0 && paper2) {
+      const chObj = chapters.find((c) => c._id === initChIds[0]);
+      if (chObj && getIdStr(chObj.paper_id) === paper2._id) {
+        inferredScope = 'paper2';
+      }
+    }
+
     setQuizFormData({
       title: q.title || '',
       description: q.description || '',
+      paper_scope: inferredScope,
+      chapter_ids: initChIds,
+      topic_ids: initTopIds,
+      subtopic_ids: initSubIds,
       quiz_type: q.quiz_type || 'topic',
-      subtopic_id: q.subtopic_id?._id || q.subtopic_id || '',
-      topic_id: q.topic_id?._id || q.topic_id || '',
-      chapter_id: q.chapter_id?._id || q.chapter_id || '',
+      subtopic_id: qSubId,
+      topic_id: qTopId,
+      chapter_id: qChId,
       time_limit_minutes: q.time_limit_minutes || '',
       total_marks: q.total_marks || 0,
       pass_marks: q.pass_marks || '',
@@ -146,6 +196,75 @@ export const ManageQuizzesPage = () => {
     setIsQuizModalOpen(true);
   };
 
+  // Hierarchical selection helpers (keep selections strictly valid & pruned)
+  const getActivePaperIds = (scope) => {
+    const ids = [];
+    if ((scope === 'paper1' || scope === 'both') && paper1) ids.push(paper1._id);
+    if ((scope === 'paper2' || scope === 'both') && paper2) ids.push(paper2._id);
+    return ids;
+  };
+
+  const handlePaperScopeChange = (newScope) => {
+    const activePaperIds = getActivePaperIds(newScope);
+    const validChapterIds = chapters
+      .filter((c) => activePaperIds.includes(getIdStr(c.paper_id)))
+      .map((c) => c._id);
+    const nextChapterIds = quizFormData.chapter_ids.filter((id) => validChapterIds.includes(id));
+
+    const validTopicIds = topics
+      .filter((t) => nextChapterIds.includes(getIdStr(t.chapter_id)))
+      .map((t) => t._id);
+    const nextTopicIds = quizFormData.topic_ids.filter((id) => validTopicIds.includes(id));
+
+    const validSubtopicIds = subtopics
+      .filter((s) => nextTopicIds.includes(getIdStr(s.topic_id)))
+      .map((s) => s._id);
+    const nextSubtopicIds = quizFormData.subtopic_ids.filter((id) => validSubtopicIds.includes(id));
+
+    setQuizFormData((prev) => ({
+      ...prev,
+      paper_scope: newScope,
+      chapter_ids: nextChapterIds,
+      topic_ids: nextTopicIds,
+      subtopic_ids: nextSubtopicIds,
+    }));
+  };
+
+  const updateChapterSelection = (nextChapterIds) => {
+    const validTopicIds = topics
+      .filter((t) => nextChapterIds.includes(getIdStr(t.chapter_id)))
+      .map((t) => t._id);
+    const nextTopicIds = quizFormData.topic_ids.filter((id) => validTopicIds.includes(id));
+
+    const validSubtopicIds = subtopics
+      .filter((s) => nextTopicIds.includes(getIdStr(s.topic_id)))
+      .map((s) => s._id);
+    const nextSubtopicIds = quizFormData.subtopic_ids.filter((id) => validSubtopicIds.includes(id));
+
+    setQuizFormData((prev) => ({
+      ...prev,
+      chapter_ids: nextChapterIds,
+      topic_ids: nextTopicIds,
+      subtopic_ids: nextSubtopicIds,
+    }));
+  };
+
+  const updateTopicSelection = (nextTopicIds) => {
+    const validSubtopicIds = subtopics
+      .filter((s) => nextTopicIds.includes(getIdStr(s.topic_id)))
+      .map((s) => s._id);
+    const nextSubtopicIds = quizFormData.subtopic_ids.filter((id) => validSubtopicIds.includes(id));
+
+    setQuizFormData((prev) => ({
+      ...prev,
+      topic_ids: nextTopicIds,
+      subtopic_ids: nextSubtopicIds,
+    }));
+  };
+
+  const toggleItemInList = (list, id) =>
+    list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+
   const handleQuizSubmit = async (e) => {
     e.preventDefault();
     setQuizSubmitting(true);
@@ -153,10 +272,16 @@ export const ManageQuizzesPage = () => {
     setNotification('');
 
     try {
+      const activePaperIds = getActivePaperIds(quizFormData.paper_scope);
       const payload = {
         title: quizFormData.title,
         description: quizFormData.description,
         quiz_type: quizFormData.quiz_type,
+        paper_scope: quizFormData.paper_scope,
+        paper_ids: activePaperIds,
+        chapter_ids: quizFormData.chapter_ids,
+        topic_ids: quizFormData.topic_ids,
+        subtopic_ids: quizFormData.subtopic_ids,
         time_limit_minutes: quizFormData.time_limit_minutes ? Number(quizFormData.time_limit_minutes) : null,
         total_marks: Number(quizFormData.total_marks) || 0,
         pass_marks: quizFormData.pass_marks ? Number(quizFormData.pass_marks) : null,
@@ -164,18 +289,21 @@ export const ManageQuizzesPage = () => {
       };
 
       if (quizFormData.quiz_type === 'subtopic') {
-        if (!quizFormData.subtopic_id) throw new Error('Please select an associated Subtopic.');
-        payload.subtopic_id = quizFormData.subtopic_id;
+        const primarySubId = quizFormData.subtopic_ids[0] || quizFormData.subtopic_id;
+        if (!primarySubId) throw new Error('Please select at least one Subtopic.');
+        payload.subtopic_id = primarySubId;
         payload.topic_id = null;
         payload.chapter_id = null;
       } else if (quizFormData.quiz_type === 'topic') {
-        if (!quizFormData.topic_id) throw new Error('Please select an associated Topic.');
-        payload.topic_id = quizFormData.topic_id;
+        const primaryTopId = quizFormData.topic_ids[0] || quizFormData.topic_id;
+        if (!primaryTopId) throw new Error('Please select at least one Topic.');
+        payload.topic_id = primaryTopId;
         payload.subtopic_id = null;
         payload.chapter_id = null;
       } else if (quizFormData.quiz_type === 'chapter') {
-        if (!quizFormData.chapter_id) throw new Error('Please select an associated Chapter.');
-        payload.chapter_id = quizFormData.chapter_id;
+        const primaryChId = quizFormData.chapter_ids[0] || quizFormData.chapter_id;
+        if (!primaryChId) throw new Error('Please select at least one Chapter.');
+        payload.chapter_id = primaryChId;
         payload.topic_id = null;
         payload.subtopic_id = null;
       } else {
@@ -575,7 +703,7 @@ export const ManageQuizzesPage = () => {
       {isQuizModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <div
-            className="w-full max-w-lg rounded-3xl p-6 sm:p-8 space-y-5 border shadow-xl max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-2xl rounded-3xl p-6 sm:p-8 space-y-5 border shadow-xl max-h-[90vh] overflow-y-auto"
             style={{ background: '#F5F8F4', borderColor: '#B8D8CF' }}
           >
             <div className="flex items-center justify-between border-b pb-4" style={{ borderColor: '#B8D8CF' }}>
@@ -620,6 +748,265 @@ export const ManageQuizzesPage = () => {
                 />
               </div>
 
+              {/* Paper Selector: Paper 1, Paper 2, or Both */}
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" style={{ color: '#475569' }}>
+                  Select Paper *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'paper1', label: paper1 ? `Paper 1 (${paper1.title.includes('Botany') ? 'Botany' : paper1.title})` : 'Paper 1' },
+                    { id: 'paper2', label: paper2 ? `Paper 2 (${paper2.title.includes('Zoology') ? 'Zoology' : paper2.title})` : 'Paper 2' },
+                    { id: 'both', label: 'Both Papers' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handlePaperScopeChange(opt.id)}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                        quizFormData.paper_scope === opt.id
+                          ? 'bg-[#0F766E] text-white border-[#0F766E] shadow-xs'
+                          : 'bg-white text-[#134E4A] border-[#B8D8CF] hover:bg-[#EAF3ED]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Dynamic Paper Settings & Hierarchical Filters */}
+              <div className="space-y-3">
+                {[
+                  ...(quizFormData.paper_scope === 'paper1' || quizFormData.paper_scope === 'both'
+                    ? [{ key: 'paper1', label: 'Paper 1 Settings', paper: paper1 }]
+                    : []),
+                  ...(quizFormData.paper_scope === 'paper2' || quizFormData.paper_scope === 'both'
+                    ? [{ key: 'paper2', label: 'Paper 2 Settings', paper: paper2 }]
+                    : []),
+                ].map(({ key, label, paper }) => {
+                  const paperChapters = paper
+                    ? chapters.filter((c) => getIdStr(c.paper_id) === paper._id)
+                    : [];
+                  const paperChapterIds = paperChapters.map((c) => c._id);
+                  const selectedPaperChapters = quizFormData.chapter_ids.filter((id) =>
+                    paperChapterIds.includes(id)
+                  );
+                  const allChaptersSelected =
+                    paperChapters.length > 0 && selectedPaperChapters.length === paperChapters.length;
+
+                  const availableTopics = topics.filter((t) =>
+                    selectedPaperChapters.includes(getIdStr(t.chapter_id))
+                  );
+                  const availableTopicIds = availableTopics.map((t) => t._id);
+                  const selectedPaperTopics = quizFormData.topic_ids.filter((id) =>
+                    availableTopicIds.includes(id)
+                  );
+                  const allTopicsSelected =
+                    availableTopics.length > 0 && selectedPaperTopics.length === availableTopics.length;
+
+                  const availableSubtopics = subtopics.filter((s) =>
+                    selectedPaperTopics.includes(getIdStr(s.topic_id))
+                  );
+                  const availableSubtopicIds = availableSubtopics.map((s) => s._id);
+                  const selectedPaperSubtopics = quizFormData.subtopic_ids.filter((id) =>
+                    availableSubtopicIds.includes(id)
+                  );
+                  const allSubtopicsSelected =
+                    availableSubtopics.length > 0 &&
+                    selectedPaperSubtopics.length === availableSubtopics.length;
+
+                  return (
+                    <div
+                      key={key}
+                      className="p-4 rounded-2xl border bg-white space-y-3"
+                      style={{ borderColor: '#B8D8CF' }}
+                    >
+                      <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: '#DCEAE3' }}>
+                        <span className="text-xs font-extrabold text-[#134E4A]">
+                          {label} {paper?.title ? `— ${paper.title}` : ''}
+                        </span>
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EAF3ED] text-[#0F766E]">
+                          {selectedPaperChapters.length} Ch • {selectedPaperTopics.length} Top • {selectedPaperSubtopics.length} Sub
+                        </span>
+                      </div>
+
+                      {/* 1. Chapter Filter (All / One / Multiple) */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-[#475569]">
+                            Chapter (Select All, One, or Multiple)
+                          </span>
+                          {paperChapters.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const otherPaperChapters = quizFormData.chapter_ids.filter(
+                                  (id) => !paperChapterIds.includes(id)
+                                );
+                                updateChapterSelection(
+                                  allChaptersSelected
+                                    ? otherPaperChapters
+                                    : [...otherPaperChapters, ...paperChapterIds]
+                                );
+                              }}
+                              className="text-[11px] font-bold text-[#0F766E] hover:underline cursor-pointer"
+                            >
+                              {allChaptersSelected ? 'Clear All' : 'Select All'}
+                            </button>
+                          )}
+                        </div>
+                        {paperChapters.length === 0 ? (
+                          <p className="text-[11px] text-slate-400 italic">No chapters found for this paper.</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                            {paperChapters.map((c) => {
+                              const checked = quizFormData.chapter_ids.includes(c._id);
+                              return (
+                                <button
+                                  key={c._id}
+                                  type="button"
+                                  onClick={() =>
+                                    updateChapterSelection(toggleItemInList(quizFormData.chapter_ids, c._id))
+                                  }
+                                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
+                                    checked
+                                      ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                                      : 'bg-[#F5F8F4] text-[#1E293B] border-[#B8D8CF] hover:bg-[#EAF3ED]'
+                                  }`}
+                                >
+                                  Ch. {c.chapter_no}: {c.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 2. Topic Filter (Only topics of selected chapters) */}
+                      <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: '#EAF3ED' }}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-[#475569]">
+                            Topic (Filtered by selected Chapter{selectedPaperChapters.length !== 1 ? 's' : ''})
+                          </span>
+                          {availableTopics.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const otherPaperTopics = quizFormData.topic_ids.filter(
+                                  (id) => !availableTopicIds.includes(id)
+                                );
+                                updateTopicSelection(
+                                  allTopicsSelected
+                                    ? otherPaperTopics
+                                    : [...otherPaperTopics, ...availableTopicIds]
+                                );
+                              }}
+                              className="text-[11px] font-bold text-[#0F766E] hover:underline cursor-pointer"
+                            >
+                              {allTopicsSelected ? 'Clear All' : 'Select All'}
+                            </button>
+                          )}
+                        </div>
+                        {selectedPaperChapters.length === 0 ? (
+                          <p className="text-[11px] text-slate-400 italic">
+                            Select at least one chapter above to view its topics.
+                          </p>
+                        ) : availableTopics.length === 0 ? (
+                          <p className="text-[11px] text-slate-400 italic">
+                            No topics found under the selected chapter(s).
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                            {availableTopics.map((t) => {
+                              const checked = quizFormData.topic_ids.includes(t._id);
+                              return (
+                                <button
+                                  key={t._id}
+                                  type="button"
+                                  onClick={() =>
+                                    updateTopicSelection(toggleItemInList(quizFormData.topic_ids, t._id))
+                                  }
+                                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
+                                    checked
+                                      ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                                      : 'bg-[#F5F8F4] text-[#1E293B] border-[#B8D8CF] hover:bg-[#EAF3ED]'
+                                  }`}
+                                >
+                                  Topic {t.topic_no}: {t.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3. Subtopic Filter (Only subtopics of selected topics) */}
+                      <div className="space-y-1.5 pt-2 border-t" style={{ borderColor: '#EAF3ED' }}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-[#475569]">
+                            Subtopic (Filtered by selected Topic{selectedPaperTopics.length !== 1 ? 's' : ''})
+                          </span>
+                          {availableSubtopics.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const otherPaperSubtopics = quizFormData.subtopic_ids.filter(
+                                  (id) => !availableSubtopicIds.includes(id)
+                                );
+                                setQuizFormData((prev) => ({
+                                  ...prev,
+                                  subtopic_ids: allSubtopicsSelected
+                                    ? otherPaperSubtopics
+                                    : [...otherPaperSubtopics, ...availableSubtopicIds],
+                                }));
+                              }}
+                              className="text-[11px] font-bold text-[#0F766E] hover:underline cursor-pointer"
+                            >
+                              {allSubtopicsSelected ? 'Clear All' : 'Select All'}
+                            </button>
+                          )}
+                        </div>
+                        {selectedPaperTopics.length === 0 ? (
+                          <p className="text-[11px] text-slate-400 italic">
+                            Select at least one topic above to view its subtopics.
+                          </p>
+                        ) : availableSubtopics.length === 0 ? (
+                          <p className="text-[11px] text-slate-400 italic">
+                            No subtopics found under the selected topic(s).
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                            {availableSubtopics.map((s) => {
+                              const checked = quizFormData.subtopic_ids.includes(s._id);
+                              return (
+                                <button
+                                  key={s._id}
+                                  type="button"
+                                  onClick={() =>
+                                    setQuizFormData((prev) => ({
+                                      ...prev,
+                                      subtopic_ids: toggleItemInList(prev.subtopic_ids, s._id),
+                                    }))
+                                  }
+                                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
+                                    checked
+                                      ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                                      : 'bg-[#F5F8F4] text-[#1E293B] border-[#B8D8CF] hover:bg-[#EAF3ED]'
+                                  }`}
+                                >
+                                  Subtopic {s.subtopic_no}: {s.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
               {/* Quiz Type Selector */}
               <div>
                 <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>
@@ -631,79 +1018,12 @@ export const ManageQuizzesPage = () => {
                   className="w-full px-3.5 py-2 text-xs rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
                   style={{ borderColor: '#B8D8CF', color: '#1E293B' }}
                 >
-                  <option value="subtopic">Subtopic Quiz (Isolated to single Subtopic)</option>
-                  <option value="topic">Topic Quiz (Topic + its Subtopics)</option>
-                  <option value="chapter">Chapter Quiz (All Topics & Subtopics in Chapter)</option>
+                  <option value="subtopic">Subtopic Quiz (Uses selected Subtopic(s))</option>
+                  <option value="topic">Topic Quiz (Uses selected Topic(s) + their Subtopics)</option>
+                  <option value="chapter">Chapter Quiz (Uses selected Chapter(s) + all Topics &amp; Subtopics)</option>
                   <option value="weekly">Weekly Challenge Assessment</option>
                 </select>
               </div>
-
-              {/* Conditional Target: Subtopic vs Topic vs Chapter */}
-              {quizFormData.quiz_type === 'subtopic' && (
-                <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>
-                    Select Associated Subtopic *
-                  </label>
-                  <select
-                    required
-                    value={quizFormData.subtopic_id}
-                    onChange={(e) => setQuizFormData({ ...quizFormData, subtopic_id: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
-                    style={{ borderColor: '#B8D8CF', color: '#1E293B' }}
-                  >
-                    <option value="">-- Choose Subtopic --</option>
-                    {subtopics.map((st) => (
-                      <option key={st._id} value={st._id}>
-                        {st.topic_id?.title ? `${st.topic_id.title} → ` : ''}Subtopic {st.subtopic_no}: {st.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {quizFormData.quiz_type === 'topic' && (
-                <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>
-                    Select Associated Topic *
-                  </label>
-                  <select
-                    required
-                    value={quizFormData.topic_id}
-                    onChange={(e) => setQuizFormData({ ...quizFormData, topic_id: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
-                    style={{ borderColor: '#B8D8CF', color: '#1E293B' }}
-                  >
-                    <option value="">-- Choose Topic --</option>
-                    {topics.map((t) => (
-                      <option key={t._id} value={t._id}>
-                        Topic {t.topic_no}: {t.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {quizFormData.quiz_type === 'chapter' && (
-                <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>
-                    Select Associated Chapter *
-                  </label>
-                  <select
-                    required
-                    value={quizFormData.chapter_id}
-                    onChange={(e) => setQuizFormData({ ...quizFormData, chapter_id: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border bg-white focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
-                    style={{ borderColor: '#B8D8CF', color: '#1E293B' }}
-                  >
-                    <option value="">-- Choose Chapter --</option>
-                    {chapters.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        Ch. {c.chapter_no}: {c.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
 
               <div className="grid grid-cols-3 gap-3">
                 <div>

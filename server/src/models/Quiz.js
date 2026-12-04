@@ -31,6 +31,15 @@ const quizSchema = new mongoose.Schema(
       ref: 'Chapter',
       default: null,
     },
+    paper_scope: {
+      type: String,
+      enum: ['paper1', 'paper2', 'both'],
+      default: 'paper1',
+    },
+    paper_ids: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Paper' }],
+    chapter_ids: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Chapter' }],
+    topic_ids: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Topic' }],
+    subtopic_ids: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Subtopic' }],
     time_limit_minutes: {
       type: Number,
       default: null,
