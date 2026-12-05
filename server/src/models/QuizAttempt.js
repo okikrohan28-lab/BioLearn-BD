@@ -21,6 +21,7 @@ const quizAttemptSchema = new mongoose.Schema(
       required: [true, 'Quiz ID is required'],
     },
     answers: [answerSchema],
+    selected_question_ids: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
     score: {
       type: Number,
       default: 0,
@@ -52,13 +53,7 @@ const quizAttemptSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Compound unique index to prevent duplicate submitted attempts
-quizAttemptSchema.index(
-  { student_id: 1, quiz_id: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { status: 'submitted' },
-  }
-);
+// Non-unique index to support unlimited quiz retries while preserving attempt history
+quizAttemptSchema.index({ student_id: 1, quiz_id: 1, status: 1 });
 
 module.exports = mongoose.model('QuizAttempt', quizAttemptSchema);

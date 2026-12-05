@@ -12,6 +12,7 @@ import {
   ChevronRight,
   AlertCircle,
   Sparkles,
+  RotateCcw,
 } from 'lucide-react';
 
 export const QuizResultPage = () => {
@@ -130,13 +131,25 @@ export const QuizResultPage = () => {
             <span>Back to Syllabus</span>
           </button>
 
-          <span
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium"
-            style={{ backgroundColor: '#DCEAE3', color: '#0F766E' }}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            Official Score Report
-          </span>
+          <div className="flex items-center gap-2">
+            {quiz._id && quiz.quiz_type !== 'weekly' && (
+              <button
+                onClick={() => navigate(`/quiz/${quiz._id}/attempt`)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-white transition shadow-xs cursor-pointer hover:opacity-95"
+                style={{ backgroundColor: '#0F766E' }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Retry Quiz</span>
+              </button>
+            )}
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium"
+              style={{ backgroundColor: '#DCEAE3', color: '#0F766E' }}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Official Score Report
+            </span>
+          </div>
         </div>
 
         {/* Hero Score Card */}

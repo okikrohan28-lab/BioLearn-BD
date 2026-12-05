@@ -44,6 +44,11 @@ const quizSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    questions_per_attempt: {
+      type: Number,
+      default: null,
+      min: [1, 'Questions per attempt must be at least 1'],
+    },
     total_marks: {
       type: Number,
       default: 0,

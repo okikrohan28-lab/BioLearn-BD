@@ -544,8 +544,8 @@ export const LearnPage = () => {
                   <CheckCircle className="w-3.5 h-3.5 text-[#0F766E]" />
                   <span>
                     {contentLang === 'bn'
-                      ? 'সম্পূর্ণ অধ্যায় অনুশীলনী'
-                      : 'Chapter Exercises'}
+                      ? 'অধ্যায় কুইজ'
+                      : 'Chapter Quiz'}
                   </span>
                 </div>
                 {expandedChapterExercises ? (
@@ -563,17 +563,8 @@ export const LearnPage = () => {
                     }}
                     className="w-full text-left py-1 px-2 rounded text-[11px] font-medium text-slate-700 hover:text-[#0F766E] hover:bg-white transition flex items-center justify-between cursor-pointer"
                   >
-                    <span>{contentLang === 'bn' ? 'অধ্যায় MCQ টেস্ট' : 'Chapter Quizzes & MCQs'}</span>
+                    <span>{contentLang === 'bn' ? 'অধ্যায় কুইজ ও MCQ' : 'Chapter Quizzes & MCQs'}</span>
                     <span className="text-[10px] text-slate-400">Quiz</span>
-                  </button>
-                  <button
-                    onClick={() => handleScrollToExercises('short')}
-                    className="w-full text-left py-1 px-2 rounded text-[11px] font-medium text-slate-700 hover:text-[#0F766E] hover:bg-white transition flex items-center justify-between cursor-pointer"
-                  >
-                    <span>
-                      {contentLang === 'bn' ? 'অধ্যায় সংক্ষিপ্ত প্রশ্ন' : 'Chapter Short Questions'}
-                    </span>
-                    <span className="text-[10px] text-slate-400">Q&A</span>
                   </button>
                 </div>
               )}
@@ -678,8 +669,8 @@ export const LearnPage = () => {
                               <HelpCircle className="w-3 h-3 text-[#0F766E]" />
                               <span>
                                 {contentLang === 'bn'
-                                  ? 'টপিক অনুশীলনী'
-                                  : 'Topic Exercises'}
+                                  ? 'টপিক কুইজ'
+                                  : 'Topic Quiz'}
                               </span>
                             </span>
                             {isExercisesExpanded ? (
@@ -694,22 +685,13 @@ export const LearnPage = () => {
                               <button
                                 onClick={() => {
                                   setSelectedTopic(topic);
-                                  handleScrollToExercises('mcq');
+                                  setSidebarOpen(false);
+                                  setTimeout(() => handleScrollToExercises('mcq'), 120);
                                 }}
                                 className="w-full text-left py-0.5 px-1.5 rounded text-[11px] text-slate-700 hover:text-[#0F766E] hover:bg-white transition flex items-center justify-between cursor-pointer"
                               >
-                                <span>{contentLang === 'bn' ? 'MCQ অনুশীলন' : 'Topic MCQs'}</span>
+                                <span>{contentLang === 'bn' ? 'টপিক MCQ কুইজ' : 'Topic MCQs'}</span>
                                 <span className="text-[9px] text-slate-400">MCQ</span>
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setSelectedTopic(topic);
-                                  handleScrollToExercises('short');
-                                }}
-                                className="w-full text-left py-0.5 px-1.5 rounded text-[11px] text-slate-700 hover:text-[#0F766E] hover:bg-white transition flex items-center justify-between cursor-pointer"
-                              >
-                                <span>{contentLang === 'bn' ? 'সংক্ষিপ্ত প্রশ্ন' : 'Short Questions'}</span>
-                                <span className="text-[9px] text-slate-400">Q&A</span>
                               </button>
                             </div>
                           )}
@@ -759,30 +741,22 @@ export const LearnPage = () => {
                                     </button>
                                   </div>
 
-                                  {/* Subtopic Exercises (MCQ and Short Questions) */}
+                                  {/* Subtopic MCQs */}
                                   {isSubExerciseOpen && (
                                     <div className="pl-4 py-0.5 space-y-0.5 bg-white/70 rounded">
                                       <button
                                         onClick={() => {
                                           setSelectedTopic(topic);
-                                          handleScrollToExercises('mcq');
+                                          setSidebarOpen(false);
+                                          setTimeout(() => {
+                                            const el = document.getElementById(`subtopic-section-${sub.id}`);
+                                            if (el) el.scrollIntoView({ behavior: 'smooth' });
+                                          }, 120);
                                         }}
                                         className="w-full text-left py-0.5 px-1 rounded text-[10px] text-slate-600 hover:text-[#0F766E] transition cursor-pointer flex items-center justify-between"
                                       >
                                         <span>{contentLang === 'bn' ? 'সাবটপিক MCQs' : 'Subtopic MCQs'}</span>
                                         <span className="text-[9px] text-slate-400">MCQ</span>
-                                      </button>
-                                      <button
-                                        onClick={() => {
-                                          setSelectedTopic(topic);
-                                          handleScrollToExercises('short');
-                                        }}
-                                        className="w-full text-left py-0.5 px-1 rounded text-[10px] text-slate-600 hover:text-[#0F766E] transition cursor-pointer flex items-center justify-between"
-                                      >
-                                        <span>
-                                          {contentLang === 'bn' ? 'সাবটপিক সংক্ষিপ্ত' : 'Subtopic Short Qs'}
-                                        </span>
-                                        <span className="text-[9px] text-slate-400">Q&A</span>
                                       </button>
                                     </div>
                                   )}
@@ -1168,21 +1142,6 @@ export const LearnPage = () => {
                             )}
                           </div>
 
-                          {/* Subtopic Q&A Preview (for legacy translation subtopics) */}
-                          {sub.shortQuestions && sub.shortQuestions.length > 0 && (
-                            <div className="bg-[#F5F8F4] p-3 rounded-xl border border-[#DCEAE3] space-y-2 mt-2">
-                              <span className="text-[10px] font-bold uppercase text-[#0F766E] tracking-wider">
-                                {contentLang === 'bn' ? 'নমুনা প্রশ্নোত্তর' : 'Key Q&A'}
-                              </span>
-                              {sub.shortQuestions.map((qa, qIdx) => (
-                                <div key={qIdx} className="text-xs space-y-1">
-                                  <p className="font-semibold text-[#134E4A]">প্রশ্ন: {qa.q}</p>
-                                  <p className="text-[#475569]">উত্তর: {qa.a}</p>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
                           {/* Scoped Subtopic Practice MCQs & Subtopic Quiz */}
                           {sub.isDbSubtopic && selectedTopic?._id && (
                             <div className="space-y-4 pt-2 border-t border-[#DCEAE3]">
@@ -1209,21 +1168,19 @@ export const LearnPage = () => {
                 );
               })()}
 
-              {/* 4. EXERCISE SECTION (MCQS & SHORT QUESTIONS, REQUIRES LOGIN) */}
-              <div ref={exerciseSectionRef}>
+              {/* 4. TOPIC MCQ QUIZ SECTION */}
+              <div ref={exerciseSectionRef} id="topic-mcq-quiz-section" className="space-y-6">
                 <TopicExerciseSection
                   topicId={selectedTopic._id}
                   topicTitle={selectedTopic.title}
                   lang={contentLang}
                 />
+                <TopicQuizSection
+                  topicId={selectedTopic._id}
+                  topicTitle={selectedTopic.title}
+                  lang={contentLang}
+                />
               </div>
-
-              {/* 5. TOPIC FORMAL QUIZ SECTION */}
-              <TopicQuizSection
-                topicId={selectedTopic._id}
-                topicTitle={selectedTopic.title}
-                lang={contentLang}
-              />
 
               {/* 6. YOUTUBE VIDEO SECTION */}
               <TopicVideoSection

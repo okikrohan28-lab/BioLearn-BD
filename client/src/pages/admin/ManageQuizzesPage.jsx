@@ -56,6 +56,7 @@ export const ManageQuizzesPage = () => {
     topic_id: '',
     chapter_id: '',
     time_limit_minutes: 15,
+    questions_per_attempt: '',
     total_marks: 10,
     pass_marks: 5,
     status: 'published',
@@ -142,6 +143,7 @@ export const ManageQuizzesPage = () => {
       topic_id: defaultTopic?._id || '',
       chapter_id: defaultCh?._id || '',
       time_limit_minutes: 15,
+      questions_per_attempt: '',
       total_marks: 10,
       pass_marks: 5,
       status: 'published',
@@ -189,6 +191,7 @@ export const ManageQuizzesPage = () => {
       topic_id: qTopId,
       chapter_id: qChId,
       time_limit_minutes: q.time_limit_minutes || '',
+      questions_per_attempt: q.questions_per_attempt || '',
       total_marks: q.total_marks || 0,
       pass_marks: q.pass_marks || '',
       status: q.status || 'published',
@@ -283,6 +286,7 @@ export const ManageQuizzesPage = () => {
         topic_ids: quizFormData.topic_ids,
         subtopic_ids: quizFormData.subtopic_ids,
         time_limit_minutes: quizFormData.time_limit_minutes ? Number(quizFormData.time_limit_minutes) : null,
+        questions_per_attempt: quizFormData.questions_per_attempt ? Number(quizFormData.questions_per_attempt) : null,
         total_marks: Number(quizFormData.total_marks) || 0,
         pass_marks: quizFormData.pass_marks ? Number(quizFormData.pass_marks) : null,
         status: quizFormData.status,
@@ -661,6 +665,12 @@ export const ManageQuizzesPage = () => {
                         <span className="font-medium text-[#1E293B]">{q.pass_marks} marks</span>
                       </div>
                     )}
+                    <div className="flex justify-between">
+                      <span style={{ color: '#475569' }}>Questions Per Attempt:</span>
+                      <span className="font-medium text-[#0F766E]">
+                        {q.questions_per_attempt ? `${q.questions_per_attempt} (Random)` : 'All (Randomized)'}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -1025,7 +1035,7 @@ export const ManageQuizzesPage = () => {
                 </select>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>
                     Total Marks *
@@ -1036,6 +1046,22 @@ export const ManageQuizzesPage = () => {
                     required
                     value={quizFormData.total_marks}
                     onChange={(e) => setQuizFormData({ ...quizFormData, total_marks: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border bg-white focus:outline-none"
+                    style={{ borderColor: '#B8D8CF', color: '#1E293B' }}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>
+                    Questions / Attempt
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={quizFormData.questions_per_attempt}
+                    onChange={(e) => setQuizFormData({ ...quizFormData, questions_per_attempt: e.target.value })}
+                    placeholder="All (Random)"
+                    title="Leave blank to show all created questions in random order"
                     className="w-full px-3 py-2 text-xs rounded-xl border bg-white focus:outline-none"
                     style={{ borderColor: '#B8D8CF', color: '#1E293B' }}
                   />

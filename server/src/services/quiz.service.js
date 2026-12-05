@@ -5,6 +5,24 @@ const WeeklyChallenge = require('../models/WeeklyChallenge');
 const { QuizScopeFactory } = require('../factories/quizScope.factory');
 const { checkActiveSubscription } = require('./subscription.service');
 const eventBus = require('../events/eventBus');
+const mongoose = require('mongoose');
+
+// Safely drop legacy unique index on QuizAttempt so unlimited retries are permitted
+mongoose.connection.once('open', () => {
+  QuizAttempt.collection.dropIndex('student_id_1_quiz_id_1').catch(() => {});
+});
+
+/**
+ * Fisher-Yates shuffle returning a new array with randomized order.
+ */
+const shuffleArray = (items) => {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+};
 
 /**
  * Resolve all quiz IDs whose questions contribute to a given quiz using QuizScopeFactory.
@@ -115,38 +133,63 @@ const startQuiz = async (quizId, studentId) => {
     }
   }
 
-  // Check if student already submitted
-  const existingAttempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId, status: 'submitted' });
-  if (existingAttempt) {
-    const error = new Error('You have already submitted this quiz');
-    error.statusCode = 409;
-    error.already_attempted = true;
-    error.attempt_id = existingAttempt._id;
-    throw error;
+  // Only weekly challenges are single-attempt; chapter, topic, and subtopic quizzes allow unlimited retries
+  if (quiz.quiz_type === 'weekly') {
+    const existingAttempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId, status: 'submitted' });
+    if (existingAttempt) {
+      const error = new Error('You have already submitted this quiz');
+      error.statusCode = 409;
+      error.already_attempted = true;
+      error.attempt_id = existingAttempt._id;
+      throw error;
+    }
   }
 
   // Questions WITHOUT correct_answer - only published/approved questions (including aggregated subtopic/topic questions)
-  const questions = await getEffectiveQuestionsForQuiz(quiz, false);
-  if (questions.length === 0) {
+  const allQuestions = await getEffectiveQuestionsForQuiz(quiz, false);
+  if (allQuestions.length === 0) {
     const error = new Error('No published questions are available for this quiz yet.');
     error.statusCode = 400;
     throw error;
   }
 
-  const effectiveTotalMarks = questions.reduce((sum, q) => sum + (q.positive_marks || 0), 0) || quiz.total_marks;
-
-  // Create or return existing in_progress attempt
+  // Create or return existing in_progress attempt with randomized question selection
   let attempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId, status: 'in_progress' });
-  if (!attempt) {
-    attempt = await QuizAttempt.create({
-      student_id: studentId,
-      quiz_id: quizId,
-      total_marks: effectiveTotalMarks,
-      status: 'in_progress',
-    });
+  let selectedQuestions = [];
+
+  if (attempt && Array.isArray(attempt.selected_question_ids) && attempt.selected_question_ids.length > 0) {
+    const qMap = new Map(allQuestions.map((q) => [q._id.toString(), q]));
+    selectedQuestions = attempt.selected_question_ids
+      .map((id) => qMap.get(id.toString()))
+      .filter(Boolean);
   }
 
-  return { quiz, questions, attempt_id: attempt._id };
+  if (selectedQuestions.length === 0) {
+    const shuffled = shuffleArray(allQuestions);
+    const limit =
+      quiz.questions_per_attempt && quiz.questions_per_attempt > 0
+        ? Math.min(quiz.questions_per_attempt, shuffled.length)
+        : shuffled.length;
+    selectedQuestions = shuffled.slice(0, limit);
+    const selectedIds = selectedQuestions.map((q) => q._id);
+    const effectiveTotalMarks = selectedQuestions.reduce((sum, q) => sum + (q.positive_marks || 0), 0) || quiz.total_marks;
+
+    if (!attempt) {
+      attempt = await QuizAttempt.create({
+        student_id: studentId,
+        quiz_id: quizId,
+        selected_question_ids: selectedIds,
+        total_marks: effectiveTotalMarks,
+        status: 'in_progress',
+      });
+    } else {
+      attempt.selected_question_ids = selectedIds;
+      attempt.total_marks = effectiveTotalMarks;
+      await attempt.save();
+    }
+  }
+
+  return { quiz, questions: selectedQuestions, attempt_id: attempt._id };
 };
 
 // Submit quiz: calculate score server-side
@@ -158,15 +201,18 @@ const submitQuiz = async (quizId, studentId, answers) => {
     throw error;
   }
 
-  const attempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId });
+  let attempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId, status: 'in_progress' }).sort({
+    createdAt: -1,
+  });
   if (!attempt) {
+    const submittedAttempt = await QuizAttempt.findOne({ student_id: studentId, quiz_id: quizId, status: 'submitted' });
+    if (submittedAttempt) {
+      const error = new Error('Quiz already submitted');
+      error.statusCode = 409;
+      throw error;
+    }
     const error = new Error('No active attempt found. Please start the quiz first.');
     error.statusCode = 400;
-    throw error;
-  }
-  if (attempt.status === 'submitted') {
-    const error = new Error('Quiz already submitted');
-    error.statusCode = 409;
     throw error;
   }
 
@@ -188,8 +234,16 @@ const submitQuiz = async (quizId, studentId, answers) => {
     }
   }
 
-  // Fetch questions WITH correct_answer for server-side scoring (excluding drafts)
-  const questions = await getEffectiveQuestionsForQuiz(quiz, true);
+  // Fetch questions WITH correct_answer for server-side scoring (scoped to this attempt's selected questions if set)
+  const allQuestions = await getEffectiveQuestionsForQuiz(quiz, true);
+  let questions = allQuestions;
+  if (Array.isArray(attempt.selected_question_ids) && attempt.selected_question_ids.length > 0) {
+    const qMap = new Map(allQuestions.map((q) => [q._id.toString(), q]));
+    const scoped = attempt.selected_question_ids.map((id) => qMap.get(id.toString())).filter(Boolean);
+    if (scoped.length > 0) {
+      questions = scoped;
+    }
+  }
 
   let obtained_marks = 0;
   let correct_count = 0;
@@ -241,13 +295,13 @@ const submitQuiz = async (quizId, studentId, answers) => {
   return attempt;
 };
 
-// Get a student's attempt for a quiz
+// Get a student's latest submitted attempt for a quiz
 const getAttemptByQuizAndStudent = async (quizId, studentId) => {
   const attempt = await QuizAttempt.findOne({
     student_id: studentId,
     quiz_id: quizId,
     status: 'submitted',
-  });
+  }).sort({ submitted_at: -1, createdAt: -1 });
   if (!attempt) {
     const error = new Error('No attempt found for this quiz');
     error.statusCode = 404;
@@ -273,7 +327,14 @@ const getAttemptById = async (attemptId, studentId) => {
   const targetQuiz = attempt.quiz_id && attempt.quiz_id.quiz_type ? attempt.quiz_id : await Quiz.findById(attempt.quiz_id);
   let questions = [];
   if (targetQuiz) {
-    questions = await getEffectiveQuestionsForQuiz(targetQuiz, attempt.status === 'submitted');
+    const allQuestions = await getEffectiveQuestionsForQuiz(targetQuiz, attempt.status === 'submitted');
+    if (Array.isArray(attempt.selected_question_ids) && attempt.selected_question_ids.length > 0) {
+      const qMap = new Map(allQuestions.map((q) => [q._id.toString(), q]));
+      const scoped = attempt.selected_question_ids.map((id) => qMap.get(id.toString())).filter(Boolean);
+      questions = scoped.length > 0 ? scoped : allQuestions;
+    } else {
+      questions = allQuestions;
+    }
   }
 
   return { attempt, questions };

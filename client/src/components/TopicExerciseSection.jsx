@@ -122,7 +122,11 @@ export const TopicExerciseSection = ({ topicId, topicTitle, subtopicId = null, s
       <div className="border-b border-[#DCEAE3] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-xl font-extrabold text-[#134E4A] font-['Poppins']">
-            {lang === 'bn' ? 'অনুশীলনী প্রশ্নাবলী' : 'Topic Exercises'}
+            {subtopicTitle
+              ? `${subtopicTitle} MCQs`
+              : lang === 'bn'
+              ? 'টপিক MCQ অনুশীলনী'
+              : 'Topic MCQs'}
           </h3>
         </div>
 

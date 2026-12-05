@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { getQuizzes, getTopics } from '../../services/contentService';
+import { getQuizzes, getTopics, getMyQuizAttempt } from '../../services/contentService';
 import {
   BookOpen, ClipboardList, AlertCircle, ArrowLeft,
-  Play, Clock, Bookmark,
+  Play, Clock, Bookmark, RotateCcw, CheckCircle2,
 } from 'lucide-react';
 
 export const ChapterPage = () => {
@@ -13,6 +13,7 @@ export const ChapterPage = () => {
   const { isAuthenticated } = useAuth();
   const [quizzes, setQuizzes] = useState([]);
   const [topics, setTopics] = useState([]);
+  const [previousAttempts, setPreviousAttempts] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -25,8 +26,24 @@ export const ChapterPage = () => {
           getQuizzes({ chapterId }),
           getTopics(chapterId),
         ]);
-        setQuizzes((quizRes.data || []).filter((q) => q.status === 'published'));
+        const publishedQuizzes = (quizRes.data || []).filter((q) => q.status === 'published');
+        setQuizzes(publishedQuizzes);
         setTopics(topicRes.data || []);
+
+        if (isAuthenticated && publishedQuizzes.length > 0) {
+          const attMap = {};
+          await Promise.all(
+            publishedQuizzes.map(async (q) => {
+              try {
+                const attRes = await getMyQuizAttempt(q._id);
+                if (attRes.data) attMap[q._id] = attRes.data;
+              } catch {
+                // No past attempt
+              }
+            })
+          );
+          setPreviousAttempts(attMap);
+        }
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to load chapter content.');
       } finally {
@@ -34,7 +51,7 @@ export const ChapterPage = () => {
       }
     };
     fetchData();
-  }, [chapterId]);
+  }, [chapterId, isAuthenticated]);
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#EAF3ED' }}>
@@ -141,14 +158,34 @@ export const ChapterPage = () => {
                           </div>
                         </div>
                         {isAuthenticated ? (
-                          <Link
-                            to={`/quiz/${quiz._id}/attempt`}
-                            className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
-                            style={{ background: '#0F766E' }}
-                          >
-                            <Play className="w-3.5 h-3.5" />
-                            Start
-                          </Link>
+                          previousAttempts[quiz._id]?.status === 'submitted' ? (
+                            <div className="shrink-0 flex items-center gap-2">
+                              <Link
+                                to={`/quiz/${quiz._id}/result/${previousAttempts[quiz._id]._id}`}
+                                className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-[#EAF3ED]"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Review
+                              </Link>
+                              <Link
+                                to={`/quiz/${quiz._id}/attempt`}
+                                className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
+                                style={{ background: '#0F766E' }}
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                Retry Quiz
+                              </Link>
+                            </div>
+                          ) : (
+                            <Link
+                              to={`/quiz/${quiz._id}/attempt`}
+                              className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
+                              style={{ background: '#0F766E' }}
+                            >
+                              <Play className="w-3.5 h-3.5" />
+                              Start
+                            </Link>
+                          )
                         ) : (
                           <Link
                             to="/login"

@@ -12,6 +12,7 @@ import {
   Lock,
   ArrowRight,
   Sparkles,
+  RotateCcw,
 } from 'lucide-react';
 
 export const TopicQuizSection = ({ topicId, topicTitle, subtopicId = null, subtopicTitle = null, lang = 'en' }) => {
@@ -143,13 +144,24 @@ export const TopicQuizSection = ({ topicId, topicTitle, subtopicId = null, subto
               <div className="shrink-0 flex items-center gap-2">
                 {isAuthenticated ? (
                   pastAttempt && pastAttempt.status === 'submitted' ? (
-                    <Link
-                      to={`/quiz/${quiz._id}/result/${pastAttempt._id}`}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-[#EAF3ED] transition cursor-pointer"
-                    >
-                      <span>{lang === 'bn' ? 'ফলাফল দেখুন' : 'Review Result'}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/quiz/${quiz._id}/result/${pastAttempt._id}`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[#0F766E] text-[#0F766E] hover:bg-[#EAF3ED] transition cursor-pointer"
+                      >
+                        <span>{lang === 'bn' ? 'ফলাফল দেখুন' : 'Review Result'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                      {quiz.quiz_type !== 'weekly' && (
+                        <Link
+                          to={`/quiz/${quiz._id}/attempt`}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0F766E] hover:bg-[#134E4A] transition shadow-md cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>{lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Retry Quiz'}</span>
+                        </Link>
+                      )}
+                    </div>
                   ) : pastAttempt && pastAttempt.status === 'in_progress' ? (
                     <Link
                       to={`/quiz/${quiz._id}/attempt`}
