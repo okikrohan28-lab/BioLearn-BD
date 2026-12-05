@@ -1,7 +1,7 @@
 const PaymentTransaction = require('../models/PaymentTransaction');
 const Subscription = require('../models/Subscription');
-const subscriptionService = require('./subscription.service');
 const { PaymentFactory } = require('../factories/payment.factory');
+const eventBus = require('../events/eventBus');
 
 const generateReferenceId = () => {
   const random = Math.random().toString(36).substring(2, 10).toUpperCase();
@@ -61,8 +61,10 @@ const confirmDemoPayment = async (paymentId, studentId) => {
   payment.confirmed_at = new Date();
   await payment.save();
 
-  // Activate the subscription
-  const subscription = await subscriptionService.activateSubscription(payment.subscription_id.toString());
+  // Notify subscription observer to activate the subscription
+  const [subscription] = await eventBus.notifyAndCollect('payment:confirmed', {
+    subscriptionId: payment.subscription_id.toString(),
+  });
 
   return { payment, subscription };
 };

@@ -4,6 +4,7 @@ const QuizAttempt = require('../models/QuizAttempt');
 const WeeklyChallenge = require('../models/WeeklyChallenge');
 const { QuizScopeFactory } = require('../factories/quizScope.factory');
 const { checkActiveSubscription } = require('./subscription.service');
+const eventBus = require('../events/eventBus');
 
 /**
  * Resolve all quiz IDs whose questions contribute to a given quiz using QuizScopeFactory.
@@ -71,9 +72,8 @@ const deleteQuiz = async (id) => {
     error.statusCode = 404;
     throw error;
   }
-  // Also delete associated questions and attempts
-  await Question.deleteMany({ quiz_id: id });
-  await QuizAttempt.deleteMany({ quiz_id: id });
+  // Notify cleanup observers to delete associated questions and attempts
+  await eventBus.notifyAndCollect('quiz:deleted', { quizId: id });
   return quiz;
 };
 
@@ -234,6 +234,9 @@ const submitQuiz = async (quizId, studentId, answers) => {
   attempt.status = 'submitted';
   attempt.submitted_at = new Date();
   await attempt.save();
+
+  // Notify observers (e.g., achievement evaluator) about quiz submission
+  eventBus.notify('quiz:submitted', { studentId, quizId, attempt });
 
   return attempt;
 };

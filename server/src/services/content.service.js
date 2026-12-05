@@ -6,6 +6,7 @@ const ExerciseQuestion = require('../models/ExerciseQuestion');
 const Quiz = require('../models/Quiz');
 const Resource = require('../models/Resource');
 const { extractYoutubeId, getYoutubeThumbnail } = require('../utils/youtube');
+const eventBus = require('../events/eventBus');
 
 // ==================== PAPER SERVICES ====================
 
@@ -246,7 +247,7 @@ const deleteTopic = async (id) => {
     error.statusCode = 404;
     throw error;
   }
-  await Subtopic.deleteMany({ topic_id: id });
+  await eventBus.notifyAndCollect('topic:deleted', { topicId: id });
   return topic;
 };
 

@@ -1,6 +1,5 @@
-const fs = require('fs');
-const path = require('path');
 const Resource = require('../models/Resource');
+const eventBus = require('../events/eventBus');
 const {
   ResourceCreatorFactory,
   extractYoutubeVideoId,
@@ -84,17 +83,8 @@ const deleteResource = async (id) => {
     throw error;
   }
 
-  // If local file was uploaded, attempt to unlink it safely
-  if (resource.file_url && resource.file_url.startsWith('/uploads/resources/')) {
-    try {
-      const localPath = path.join(__dirname, '../../', resource.file_url);
-      if (fs.existsSync(localPath)) {
-        fs.unlinkSync(localPath);
-      }
-    } catch (err) {
-      console.warn('Could not unlink resource file:', err.message);
-    }
-  }
+  // Notify cleanup observer to unlink local uploaded file if present
+  await eventBus.notifyAndCollect('resource:deleted', { resource });
 
   return resource;
 };

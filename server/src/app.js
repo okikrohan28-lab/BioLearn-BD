@@ -26,6 +26,9 @@ const adminMonitoringRoutes = require('./routes/adminMonitoring.routes');
 
 const notFoundHandler = require('./middleware/notFoundHandler');
 const errorHandler = require('./middleware/errorHandler');
+const { registerObservers } = require('./observers');
+
+registerObservers();
 
 const app = express();
 
