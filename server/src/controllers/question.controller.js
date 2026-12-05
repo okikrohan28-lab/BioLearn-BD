@@ -1,6 +1,7 @@
 const Question = require('../models/Question');
 const Quiz = require('../models/Quiz');
 const aiQuizService = require('../services/aiQuizGenerator.service');
+const { QuestionCreatorFactory } = require('../factories/question.factory');
 
 const getQuestions = async (req, res, next) => {
   try {
@@ -26,11 +27,10 @@ const createQuestion = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Quiz not found' });
     }
 
-    const question = await Question.create({
-      quiz_id, question_text, options, correct_answer, positive_marks,
-      explanation: explanation || '',
-      order: order || 0,
-    });
+    const creator = QuestionCreatorFactory.getCreator('manual');
+    const question = await Question.create(
+      creator.buildQuestionPayload(quiz_id, { question_text, options, correct_answer, positive_marks, explanation, order }, order || 0)
+    );
 
     // Update quiz total_marks
     const allQuestions = await Question.find({ quiz_id });
@@ -146,18 +146,10 @@ const createBulkQuestions = async (req, res, next) => {
         });
       }
 
-      validatedQuestions.push({
-        quiz_id,
-        question_text: q.question_text.trim(),
-        options: q.options.map((o) => ({
-          option_label: o.option_label,
-          option_text: o.option_text.trim(),
-        })),
-        correct_answer: q.correct_answer,
-        positive_marks,
-        explanation: q.explanation ? q.explanation.trim() : '',
-        order: q.order !== undefined ? Number(q.order) : existingCount + i + 1,
-      });
+      const creator = QuestionCreatorFactory.getCreator('manual');
+      validatedQuestions.push(
+        creator.buildQuestionPayload(quiz_id, { ...q, positive_marks }, existingCount + i + 1)
+      );
     }
 
     // Insert all validated questions

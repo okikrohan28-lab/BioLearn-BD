@@ -62,6 +62,7 @@ import {
   Paperclip,
 } from 'lucide-react';
 import { AiQuestionGeneratorModal } from '../../components/AiQuestionGeneratorModal';
+import { ContentBlockFactory } from '../../utils/contentBlockFactory';
 
 export const AdminContentWorkspace = () => {
   // Papers (Fixed Two-Paper Structure: 1st Paper Botany & 2nd Paper Zoology)
@@ -525,13 +526,7 @@ export const AdminContentWorkspace = () => {
   const handleAddBlock = (type) => {
     // Permitted blocks: paragraph, heading, subheading, image, note
     if (type === 'table') return;
-    const newBlock = {
-      block_type: type,
-      content: '',
-      image_url: '',
-      image_caption: '',
-      order: contentBlocks.length + 1,
-    };
+    const newBlock = ContentBlockFactory.createBlock(type, contentBlocks.length + 1);
     setContentBlocks([...contentBlocks, newBlock]);
   };
 

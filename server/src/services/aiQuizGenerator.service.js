@@ -10,6 +10,7 @@ const Question = require('../models/Question');
 const Quiz = require('../models/Quiz');
 const Topic = require('../models/Topic');
 const Chapter = require('../models/Chapter');
+const { QuestionCreatorFactory } = require('../factories/question.factory');
 
 // HSC Biology Domain Knowledge Base for High-Quality Schema-Compliant Question Drafting
 const HSC_BIOLOGY_CURRICULUM_BANK = {
@@ -402,27 +403,10 @@ const saveDraftQuestions = async (quiz_id, draftQuestions) => {
 
   const existingCount = await Question.countDocuments({ quiz_id });
 
+  const creator = QuestionCreatorFactory.getCreator('ai_generated');
   const toInsert = draftQuestions.map((q, idx) => {
     validateGeneratedQuestion(q, idx + 1);
-    return {
-      quiz_id,
-      question_text: q.question_text.trim(),
-      options: q.options.map((o) => ({
-        option_label: o.option_label.trim().toUpperCase(),
-        option_text: o.option_text.trim(),
-      })),
-      correct_answer: q.correct_answer.trim().toUpperCase(),
-      positive_marks: Math.max(0, Number(q.positive_marks) || 1),
-      explanation: q.explanation || '',
-      order: q.order !== undefined ? Number(q.order) : existingCount + idx + 1,
-      source: 'ai_generated',
-      status: 'draft', // Human-in-the-loop review required!
-      ai_metadata: {
-        difficulty: q.ai_metadata?.difficulty || 'Standard',
-        topic_name: q.ai_metadata?.topic_name || '',
-        generated_at: new Date(),
-      },
-    };
+    return creator.buildQuestionPayload(quiz_id, q, existingCount + idx + 1);
   });
 
   const inserted = await Question.insertMany(toInsert);

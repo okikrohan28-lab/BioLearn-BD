@@ -1,6 +1,7 @@
 const PaymentTransaction = require('../models/PaymentTransaction');
 const Subscription = require('../models/Subscription');
 const subscriptionService = require('./subscription.service');
+const { PaymentFactory } = require('../factories/payment.factory');
 
 const generateReferenceId = () => {
   const random = Math.random().toString(36).substring(2, 10).toUpperCase();
@@ -25,14 +26,8 @@ const initiatePayment = async (studentId, subscriptionId) => {
     throw error;
   }
 
-  const payment = await PaymentTransaction.create({
-    student_id: studentId,
-    subscription_id: subscriptionId,
-    amount: subscription.fee,
-    payment_method: 'bkash_demo',
-    status: 'pending',
-    is_demo: true,
-  });
+  const creator = PaymentFactory.getCreator('bkash_demo');
+  const payment = await creator.createTransaction(studentId, subscription);
 
   return payment;
 };

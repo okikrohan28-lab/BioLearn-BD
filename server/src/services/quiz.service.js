@@ -2,102 +2,15 @@ const Quiz = require('../models/Quiz');
 const Question = require('../models/Question');
 const QuizAttempt = require('../models/QuizAttempt');
 const WeeklyChallenge = require('../models/WeeklyChallenge');
-const Topic = require('../models/Topic');
-const Subtopic = require('../models/Subtopic');
+const { QuizScopeFactory } = require('../factories/quizScope.factory');
 const { checkActiveSubscription } = require('./subscription.service');
 
 /**
- * Resolve all quiz IDs whose questions contribute to a given quiz:
- * - subtopic quiz: only its own questions
- * - topic quiz: its own questions + all published subtopic quizzes under its topic
- * - chapter quiz: its own questions + all published topic & subtopic quizzes under its chapter
+ * Resolve all quiz IDs whose questions contribute to a given quiz using QuizScopeFactory.
  */
 const getEffectiveQuizIds = async (quiz) => {
-  const quizIds = [quiz._id];
-
-  if (quiz.quiz_type === 'subtopic') {
-    const subIds =
-      Array.isArray(quiz.subtopic_ids) && quiz.subtopic_ids.length > 0
-        ? quiz.subtopic_ids
-        : quiz.subtopic_id
-        ? [quiz.subtopic_id]
-        : [];
-    if (subIds.length > 1) {
-      const subQuizzes = await Quiz.find({
-        quiz_type: 'subtopic',
-        subtopic_id: { $in: subIds },
-        status: 'published',
-      })
-        .select('_id')
-        .lean();
-      subQuizzes.forEach((sq) => {
-        if (sq._id.toString() !== quiz._id.toString()) quizIds.push(sq._id);
-      });
-    }
-  } else if (quiz.quiz_type === 'topic') {
-    const tIds =
-      Array.isArray(quiz.topic_ids) && quiz.topic_ids.length > 0
-        ? quiz.topic_ids
-        : quiz.topic_id
-        ? [quiz.topic_id]
-        : [];
-    if (tIds.length > 0) {
-      const subtopics = await Subtopic.find({ topic_id: { $in: tIds } }).select('_id').lean();
-      const subtopicIds = subtopics.map((s) => s._id);
-      const [otherTopicQuizzes, subQuizzes] = await Promise.all([
-        tIds.length > 1
-          ? Quiz.find({ quiz_type: 'topic', topic_id: { $in: tIds }, status: 'published' }).select('_id').lean()
-          : Promise.resolve([]),
-        subtopicIds.length > 0
-          ? Quiz.find({ quiz_type: 'subtopic', subtopic_id: { $in: subtopicIds }, status: 'published' })
-              .select('_id')
-              .lean()
-          : Promise.resolve([]),
-      ]);
-      otherTopicQuizzes.forEach((tq) => {
-        if (tq._id.toString() !== quiz._id.toString()) quizIds.push(tq._id);
-      });
-      subQuizzes.forEach((sq) => quizIds.push(sq._id));
-    }
-  } else if (quiz.quiz_type === 'chapter') {
-    const cIds =
-      Array.isArray(quiz.chapter_ids) && quiz.chapter_ids.length > 0
-        ? quiz.chapter_ids
-        : quiz.chapter_id
-        ? [quiz.chapter_id]
-        : [];
-    if (cIds.length > 0) {
-      const topics = await Topic.find({ chapter_id: { $in: cIds } }).select('_id').lean();
-      const topicIds = topics.map((t) => t._id);
-      const subtopics =
-        topicIds.length > 0
-          ? await Subtopic.find({ topic_id: { $in: topicIds } }).select('_id').lean()
-          : [];
-      const subtopicIds = subtopics.map((s) => s._id);
-
-      const [otherChapterQuizzes, topicQuizzes, subQuizzes] = await Promise.all([
-        cIds.length > 1
-          ? Quiz.find({ quiz_type: 'chapter', chapter_id: { $in: cIds }, status: 'published' }).select('_id').lean()
-          : Promise.resolve([]),
-        topicIds.length > 0
-          ? Quiz.find({ quiz_type: 'topic', topic_id: { $in: topicIds }, status: 'published' }).select('_id').lean()
-          : Promise.resolve([]),
-        subtopicIds.length > 0
-          ? Quiz.find({ quiz_type: 'subtopic', subtopic_id: { $in: subtopicIds }, status: 'published' })
-              .select('_id')
-              .lean()
-          : Promise.resolve([]),
-      ]);
-
-      otherChapterQuizzes.forEach((cq) => {
-        if (cq._id.toString() !== quiz._id.toString()) quizIds.push(cq._id);
-      });
-      topicQuizzes.forEach((tq) => quizIds.push(tq._id));
-      subQuizzes.forEach((sq) => quizIds.push(sq._id));
-    }
-  }
-
-  return quizIds;
+  const resolver = QuizScopeFactory.getResolver(quiz.quiz_type);
+  return await resolver.resolveQuizIds(quiz);
 };
 
 const getEffectiveQuestionsForQuiz = async (quiz, includeCorrectAnswer = false) => {
